@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Incident Response Simulator</title>
+  <script>
+    // GitHub Pages serves this file for addresses like /incident-response-stimulator/siem.
+    // Send the visitor to the app and keep the page name, so the app opens that page.
+    (function () {
+      var loc = window.location;
+      var segments = loc.pathname.split("/").filter(Boolean);
+      var keep = /\.github\.io$/.test(loc.hostname) ? 1 : 0;
+      var base = "/" + segments.slice(0, keep).join("/") + (keep ? "/" : "");
+      var route = segments.slice(keep).join("/");
+      loc.replace(base + "?route=" + encodeURIComponent(route) + loc.hash);
+    })();
+  </script>
+</head>
+<body></body>
+</html>

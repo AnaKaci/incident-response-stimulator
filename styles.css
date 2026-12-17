@@ -5645,3 +5645,13 @@
       font-size: 15px;
       font-weight: 600;
     }
+
+    /* Notifications at the top right, just below the header */
+    .toast-stack {
+      top: 18px;
+      bottom: auto;
+    }
+
+    body.is-logged-in .toast-stack {
+      top: calc(var(--header-h) + 12px);
+    }

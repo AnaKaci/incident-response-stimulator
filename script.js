@@ -3952,6 +3952,47 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       renderRealScene();
     }
 
+    // Page addresses: each page has its own path (…/siem, …/dashboard) instead of index.html.
+    const ROUTE_BASE = window.location.pathname.replace(/[^/]*$/, "");
+    const PAGE_SLUGS = {
+      scenarios: "scenarios",
+      warroom: "dashboard",
+      wafalert: "waf-alert",
+      inbox: "inbox",
+      siem: "siem",
+      evidence: "evidence",
+      hypotheses: "hypotheses",
+      killlab: "kill-chain",
+      assets: "assets",
+      appsec: "appsec",
+      legal: "legal",
+      approvals: "approvals",
+      comms: "comms",
+      ai: "copilot",
+      reportbuilder: "report"
+    };
+    const SLUG_PAGES = Object.fromEntries(Object.entries(PAGE_SLUGS).map(([page, slug]) => [slug, page]));
+    let restoringFromHistory = false;
+
+    function pageFromLocation() {
+      const slug = window.location.pathname.slice(ROUTE_BASE.length).replace(/\/$/, "");
+      return SLUG_PAGES[slug] || null;
+    }
+
+    function syncAddress(page, replace) {
+      const slug = state.loggedIn ? (PAGE_SLUGS[page] || "") : "";
+      const target = ROUTE_BASE + slug;
+      if (window.location.pathname === target) return;
+      if (replace) window.history.replaceState({ page }, "", target);
+      else window.history.pushState({ page }, "", target);
+    }
+
+    window.addEventListener("popstate", () => {
+      restoringFromHistory = true;
+      showPage(pageFromLocation() || (state.scenarioStarted ? "warroom" : "scenarios"));
+      restoringFromHistory = false;
+    });
+
     function showPage(page) {
       if (!state.loggedIn) page = "roles";
       if (state.loggedIn && page === "roles") page = roleAccess[state.role].home;
@@ -3961,7 +4002,9 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         state.wafAlertOpened = true;
         logAction("Opened WAF alert investigation workspace");
       }
+      const previousPage = document.body.dataset.activePage;
       document.body.dataset.activePage = page;
+      syncAddress(page, restoringFromHistory || !previousPage || previousPage === page);
       const scenarioIdle = state.loggedIn && !state.scenarioStarted;
       document.body.classList.toggle("scenario-idle", scenarioIdle);
       updateResumeButton();
@@ -5360,7 +5403,8 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
     renderLegal();
     renderApprovals();
     renderRecentActions();
-    if (state.loggedIn) showPage(state.scenarioStarted ? "warroom" : "scenarios");
+    if (state.loggedIn) showPage(pageFromLocation() || (state.scenarioStarted ? "warroom" : "scenarios"));
+    else syncAddress("roles", true);
     initInteractiveCards();
     initLandingMotion();
     requestAnimationFrame(drawMap);

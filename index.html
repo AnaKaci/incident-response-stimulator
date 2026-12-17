@@ -4,6 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Incident Response Simulator</title>
+  <script>
+    // Restore a page address sent here by 404.html, and drop "index.html" from the address bar.
+    (function () {
+      var loc = window.location;
+      var dir = loc.pathname.replace(/[^/]*$/, "");
+      var route = new URLSearchParams(loc.search).get("route");
+      if (route !== null) {
+        window.history.replaceState(null, "", dir + route.replace(/^\/+/, "") + loc.hash);
+      } else if (/\/index\.html$/.test(loc.pathname)) {
+        window.history.replaceState(null, "", dir + loc.search + loc.hash);
+      }
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
