@@ -6019,3 +6019,13 @@
     body.is-logged-in .dashboard .feed {
       gap: 12px;
     }
+
+    /* Last spacing outliers: title-to-description 4px, heading-to-buttons 12px */
+    .scenario-intro { gap: 4px; }
+
+    body.is-logged-in .dashboard .panel:has(> h2 + .actions),
+    body.is-logged-in .dashboard .panel:has(> .heading-block + .actions) {
+      gap: 12px;
+    }
+
+    body.is-logged-in .dashboard .panel > .actions { margin-top: 0; }
