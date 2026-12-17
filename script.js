@@ -5656,6 +5656,20 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
     try { window.localStorage.setItem(STORE_KEY, JSON.stringify(prefs)); } catch (error) { /* layout still works */ }
   };
 
+  // The header title goes to the Dashboard (or Scenarios while no exercise is running).
+  const homeLink = document.getElementById("homeLink");
+  if (homeLink) {
+    homeLink.addEventListener("click", event => {
+      event.preventDefault();
+      if (!document.body.classList.contains("is-logged-in")) return;
+      const dashboard = document.querySelector('.nav-btn[data-page="warroom"]');
+      const scenarios = document.querySelector('.nav-btn[data-page="scenarios"]');
+      const target = dashboard && !dashboard.disabled ? dashboard : scenarios;
+      if (target) target.click();
+      window.scrollTo({ top: 0 });
+    });
+  }
+
   // "More" menu in the incident bar.
   const menuToggle = document.getElementById("exerciseMenuToggle");
   const menu = document.getElementById("exerciseMenu");
