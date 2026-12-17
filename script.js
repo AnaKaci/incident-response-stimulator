@@ -1180,23 +1180,49 @@
       };
       try {
         window.localStorage.setItem(EXERCISE_SAVE_KEY, JSON.stringify(payload));
-        updateResumeButton();
-        if (showToast) toast("Exercise saved", "Scenario, evidence, hypotheses, tasks, and runtime state saved locally.");
       } catch (error) {
-        toast("Save failed", "Browser storage is unavailable for this session.", "bad");
+        // The account copy below still works without browser storage.
+      }
+      updateResumeButton();
+      const authApi = window.SimAuth;
+      if (authApi && authApi.user) {
+        authApi.saveProgress(payload)
+          .then(() => { if (showToast) toast("Exercise saved", "Progress saved to your account."); })
+          .catch(() => toast("Saved on this device only", "Your account copy couldn't be saved. Try again in a moment.", "bad"));
+      } else if (showToast) {
+        toast("Exercise saved", "Progress saved in this browser.");
       }
     }
 
     function updateResumeButton() {
       if (!els.resumeExerciseBtn) return;
-      let hasSave = false;
-      try { hasSave = Boolean(window.localStorage.getItem(EXERCISE_SAVE_KEY)); } catch (error) { hasSave = false; }
+      let hasSave = Boolean(window.SimAuth && window.SimAuth.user);
+      try { hasSave = hasSave || Boolean(window.localStorage.getItem(EXERCISE_SAVE_KEY)); } catch (error) { /* keep account state */ }
       els.resumeExerciseBtn.hidden = !hasSave;
     }
 
-    function resumeExerciseState() {
+    async function resumeExerciseState() {
+      let payload = null;
+      let source = "this browser";
+      const authApi = window.SimAuth;
+      if (authApi && authApi.user) {
+        try {
+          payload = await authApi.loadProgress();
+          if (payload) source = "your account";
+        } catch (error) {
+          toast("Couldn't reach your account", "Trying the copy saved in this browser.", "bad");
+        }
+      }
       try {
-        const payload = JSON.parse(window.localStorage.getItem(EXERCISE_SAVE_KEY) || "null");
+        if (!payload) payload = JSON.parse(window.localStorage.getItem(EXERCISE_SAVE_KEY) || "null");
+      } catch (error) {
+        payload = null;
+      }
+      applySavedExercise(payload, source);
+    }
+
+    function applySavedExercise(payload, source) {
+      try {
         if (!payload?.state) {
           toast("No saved exercise", "Start and save an exercise first.", "bad");
           return;
@@ -1214,7 +1240,7 @@
         renderEvidenceGame();
         renderReportBuilder();
         showPage(state.scenarioStarted ? roleAccess[state.role].home : "scenarios");
-        toast("Exercise resumed", `${state.scenarioTitle} restored from local save.`);
+        toast("Exercise resumed", `${state.scenarioTitle} restored from ${source}.`);
       } catch (error) {
         toast("Resume failed", "Saved exercise could not be parsed.", "bad");
       }
@@ -3404,9 +3430,79 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       });
     }
 
+    let authMode = "signin";
+
+    function renderSignIn(message = "", messageType = "error") {
+      const creating = authMode === "signup";
+      els.loginPanel.innerHTML = `
+        <section class="landing-card auth-card" aria-label="${creating ? "Create an account" : "Sign in"}">
+          <h2>${creating ? "Create an account" : "Sign in"}</h2>
+          <p class="landing-intro">${creating ? "Your progress is saved to your account." : "Sign in to save your progress and pick up where you left off."}</p>
+          <form class="auth-form" id="authForm" novalidate>
+            ${creating ? `<label class="auth-field"><span>Name</span><input id="authName" name="name" type="text" autocomplete="name" required></label>` : ""}
+            <label class="auth-field"><span>Email</span><input id="authEmail" name="email" type="email" autocomplete="email" required></label>
+            <label class="auth-field"><span>Password</span><input id="authPassword" name="password" type="password" autocomplete="${creating ? "new-password" : "current-password"}" minlength="6" required></label>
+            <p class="auth-message ${messageType === "info" ? "is-info" : ""}" id="authMessage" role="alert">${escapeHtml(message)}</p>
+            <button class="btn primary auth-submit" type="submit">${creating ? "Create account" : "Sign in"}</button>
+          </form>
+          <div class="auth-links">
+            ${creating
+              ? `<button class="auth-link" type="button" data-auth-mode="signin">Already have an account? Sign in</button>`
+              : `<button class="auth-link" type="button" data-auth-mode="signup">New here? Create an account</button><button class="auth-link" type="button" id="authReset">Forgot password?</button>`}
+          </div>
+        </section>`;
+      const form = $("authForm");
+      const messageEl = $("authMessage");
+      const submit = form.querySelector(".auth-submit");
+      const setBusy = busy => {
+        submit.disabled = busy;
+      };
+      const showMessage = (text, type = "error") => {
+        messageEl.textContent = text;
+        messageEl.classList.toggle("is-info", type === "info");
+      };
+      form.addEventListener("submit", async event => {
+        event.preventDefault();
+        const email = $("authEmail").value;
+        const password = $("authPassword").value;
+        const name = creating ? $("authName").value : "";
+        if (creating && !name.trim()) { showMessage("Enter your name."); return; }
+        if (!email.trim() || !password) { showMessage("Enter your email and password."); return; }
+        setBusy(true);
+        showMessage("");
+        const result = creating
+          ? await window.SimAuth.signUp(name, email, password)
+          : await window.SimAuth.signIn(email, password);
+        if (!result.ok) {
+          setBusy(false);
+          showMessage(result.message);
+        }
+      });
+      els.loginPanel.querySelectorAll("[data-auth-mode]").forEach(button => {
+        button.addEventListener("click", () => {
+          authMode = button.dataset.authMode;
+          renderSignIn();
+        });
+      });
+      const reset = $("authReset");
+      if (reset) {
+        reset.addEventListener("click", async () => {
+          const email = $("authEmail").value;
+          if (!email.trim()) { showMessage("Enter your email first, then click Forgot password."); return; }
+          const result = await window.SimAuth.resetPassword(email);
+          showMessage(result.ok ? "If that email has an account, a reset link is on its way." : result.message, result.ok ? "info" : "error");
+        });
+      }
+      const first = creating ? $("authName") : $("authEmail");
+      if (first) first.focus();
+    }
+
     function renderLogin() {
       if (!els.loginPanel) return;
-      function enterRole(account) {
+      function enterRole(roleAccount) {
+        const authApi = window.SimAuth;
+        const account = { ...roleAccount, name: authApi && authApi.user ? authApi.displayName : roleAccount.name };
+        if (authApi && authApi.user) authApi.saveProfile({ lastRole: account.role }).catch(() => {});
         state.user = account;
         state.role = account.role;
         state.loggedIn = true;
@@ -3456,65 +3552,41 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         renderAI("next");
       }
       if (!state.loggedIn) {
-        const selectedAccount = state.selectedLoginRole ? demoAccounts[state.selectedLoginRole] : null;
-        const selectedDetails = selectedAccount ? roleLandingDetails(selectedAccount.role) : null;
         els.loginPanel.className = "panel login-panel";
         document.body.classList.remove("is-logged-in");
         document.body.classList.remove("is-commander");
         document.body.classList.remove("is-appsec");
         document.body.classList.remove("is-legal");
         delete document.body.dataset.activePage;
+        const authApi = window.SimAuth;
+        if (!authApi || !authApi.ready) {
+          els.loginPanel.innerHTML = `
+          <section class="landing-card" aria-label="Checking sign-in" aria-busy="true">
+            <h2>Sign in</h2>
+            <p class="landing-intro">Checking your sign-in…</p>
+          </section>`;
+          return;
+        }
+        if (!authApi.user) {
+          renderSignIn();
+          return;
+        }
         els.loginPanel.innerHTML = `
           <section class="landing-card" aria-label="Choose incident response workspace">
             <h2>Choose your role</h2>
-            <p class="landing-intro">Select a workspace to enter the simulation.</p>
+            <p class="landing-intro">Signed in as <b>${escapeHtml(authApi.displayName)}</b>. Pick a workspace to enter the simulation.</p>
             <div class="demo-accounts">${Object.values(demoAccounts).map(account => {
               const details = roleLandingDetails(account.role);
-              return `<button class="demo-account ${selectedAccount?.username === account.username ? "selected" : ""}" type="button" data-demo-user="${account.username}" aria-label="Enter ${details.title} workspace"><span class="role-icon">${details.icon}</span><b>${details.title}</b><span class="role-focus">${details.focus}</span><span class="role-arrow">→</span></button>`;
+              return `<button class="demo-account" type="button" data-demo-user="${account.username}" aria-label="Enter ${details.title} workspace"><span class="role-icon">${details.icon}</span><b>${details.title}</b><span class="role-focus">${details.focus}</span><span class="role-arrow">→</span></button>`;
             }).join("")}</div>
-          </section>
-          ${selectedAccount ? `<div class="login-modal-backdrop" data-login-close>
-            <form class="credential-panel login-modal" id="credentialLogin" aria-label="${selectedDetails.title} workspace access">
-                <button class="login-modal-close" type="button" data-login-close aria-label="Close access dialog">&times;</button>
-                <div class="credential-header"><b>${selectedDetails.title}</b><span class="small">Workspace access required before the role briefing is shown.</span></div>
-                <div class="login-field">
-                  <label for="loginPassword">Access code</label>
-                  <input id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="Enter training access code">
-                </div>
-                <div class="credential-actions">
-                  <button class="btn primary" type="submit">Open ${selectedDetails.title} workspace</button>
-                </div>
-                <div class="login-error" id="loginError"></div>
-                <p class="landing-hint">Training mode accepts any access code with 4 or more characters.</p>
-              </form>
-            </div>` : ""}`;
-        animateCountUps(els.loginPanel);
+            <button class="auth-link" type="button" id="landingSignOut">Sign out</button>
+          </section>`;
         els.loginPanel.querySelectorAll("[data-demo-user]").forEach(button => {
           button.addEventListener("click", () => {
             enterRole(demoAccounts[button.dataset.demoUser]);
           });
         });
-        const form = $("credentialLogin");
-        if (form && selectedAccount) {
-          const passwordInput = $("loginPassword");
-          const error = $("loginError");
-          form.addEventListener("submit", event => {
-            event.preventDefault();
-            if (passwordInput.value.trim().length < 4) {
-              error.textContent = "Access code must contain at least 4 characters.";
-              return;
-            }
-            enterRole(selectedAccount);
-          });
-          passwordInput.focus();
-          els.loginPanel.querySelectorAll("[data-login-close]").forEach(closeTarget => {
-            closeTarget.addEventListener("click", event => {
-              if (event.target !== closeTarget && closeTarget.classList.contains("login-modal-backdrop")) return;
-              state.selectedLoginRole = null;
-              renderLogin();
-            });
-          });
-        }
+        $("landingSignOut").addEventListener("click", () => authApi.signOut());
         return;
       }
       els.loginPanel.className = "panel login-panel signed-in";
@@ -3525,8 +3597,12 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       document.body.classList.toggle("is-legal", state.role === "Legal/Compliance");
       const account = state.user || { name: state.role, accessLevel: "Incident Response", shift: "Active", clearance: "IR" };
       els.loginPanel.innerHTML = `
-        <div class="session-summary"><b>${account.name}</b><span>${state.role}</span><span>${state.scenarioStarted ? escapeHtml(state.scenarioTitle) : "No scenario running"} · ${state.difficulty}</span></div>
-        <button class="btn ghost" id="switchRoleBtn" type="button">Switch role</button>`;
+        <div class="session-summary"><b>${escapeHtml(account.name)}</b><span>${state.role}</span><span>${state.scenarioStarted ? escapeHtml(state.scenarioTitle) : "No scenario running"} · ${state.difficulty}</span></div>
+        <button class="btn ghost" id="switchRoleBtn" type="button">Switch role</button>
+        <button class="btn ghost" id="signOutBtn" type="button">Sign out</button>`;
+      $("signOutBtn").addEventListener("click", () => {
+        if (window.SimAuth) window.SimAuth.signOut();
+      });
       $("switchRoleBtn").addEventListener("click", () => {
         clearSavedSession();
         state.loggedIn = false;
@@ -5381,7 +5457,8 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
         renderScenarioSelection();
       });
     }
-    restoreSavedSession();
+    // The workspace is restored only after Firebase confirms who is signed in (see "simauth:change").
+    let initialRoutePage = pageFromLocation();
     renderPhase();
     renderLogin();
     renderObjective();
@@ -5403,8 +5480,33 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
     renderLegal();
     renderApprovals();
     renderRecentActions();
-    if (state.loggedIn) showPage(pageFromLocation() || (state.scenarioStarted ? "warroom" : "scenarios"));
-    else syncAddress("roles", true);
+    window.addEventListener("simauth:change", () => {
+      const authApi = window.SimAuth;
+      if (!authApi.user) {
+        if (state.loggedIn) {
+          clearSavedSession();
+          state.loggedIn = false;
+          state.user = null;
+          state.selectedLoginRole = null;
+        }
+        authMode = "signin";
+        renderLogin();
+        showPage("roles");
+        return;
+      }
+      if (!state.loggedIn) restoreSavedSession();
+      if (state.loggedIn) {
+        state.user = { ...state.user, name: authApi.displayName };
+        renderLogin();
+        const target = initialRoutePage || document.body.dataset.activePage || (state.scenarioStarted ? "warroom" : "scenarios");
+        initialRoutePage = null;
+        showPage(target);
+      } else {
+        renderLogin();
+        showPage("roles");
+      }
+    });
+    if (window.SimAuth && window.SimAuth.ready) window.dispatchEvent(new CustomEvent("simauth:change"));
     initInteractiveCards();
     initLandingMotion();
     requestAnimationFrame(drawMap);
