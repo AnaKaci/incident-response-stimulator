@@ -1208,7 +1208,7 @@
   async function loadCatalog() {
     if (!window.fetch) return deepClone(EMBEDDED_SCENARIOS);
     try {
-      const responses = await Promise.all(SCENARIO_FILES.map(file => fetch(file).then(response => response.ok ? response.json() : null).catch(() => null)));
+      const responses = await Promise.all(SCENARIO_FILES.map(file => fetch(file, { cache: "no-cache" }).then(response => response.ok ? response.json() : null).catch(() => null)));
       const fetched = responses.filter(Boolean);
       if (!fetched.length) return deepClone(EMBEDDED_SCENARIOS);
       return EMBEDDED_SCENARIOS.map(embedded => {
