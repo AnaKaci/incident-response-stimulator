@@ -5766,6 +5766,18 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
     });
   });
 
+  // Keep a heading and the short description right under it together (4px apart),
+  // so the space to the content below always comes from the container's gap.
+  document.querySelectorAll(".dashboard h2 + p.small, .dashboard h3 + p.small").forEach(desc => {
+    const heading = desc.previousElementSibling;
+    if (!heading || heading.parentElement.classList.contains("heading-block") || desc.classList.contains("page-intro-hidden")) return;
+    const block = document.createElement("div");
+    block.className = "heading-block";
+    heading.insertAdjacentElement("beforebegin", block);
+    block.appendChild(heading);
+    block.appendChild(desc);
+  });
+
   // Folding panels.
   const titleOf = el => {
     const heading = el.firstElementChild;

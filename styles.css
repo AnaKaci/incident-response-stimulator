@@ -6004,3 +6004,18 @@
       body.is-logged-in .app { padding: 0 10px 16px; gap: 12px; }
       body.is-logged-in .incident-command { padding: 16px; }
     }
+
+    /* Heading + its description as one unit */
+    .heading-block {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .heading-block > :is(h2, h3, p) { margin: 0 !important; }
+
+    /* Heading-to-content spacing: 12px in every panel and card */
+    body.is-logged-in .dashboard .phase-panel,
+    body.is-logged-in .dashboard .feed {
+      gap: 12px;
+    }
