@@ -5950,3 +5950,57 @@
     @media (max-width: 640px) {
       .help-modal .help-card { padding: 18px; }
     }
+
+    /* ===== Uniform spacing pass ===== */
+    /* Page level: 16px everywhere, matching the panel gap */
+    body.is-logged-in .app {
+      gap: 16px;
+      padding: 0 16px 24px;
+    }
+
+    body.is-logged-in .incident-command {
+      padding: 20px;
+      gap: 16px 20px;
+    }
+
+    /* Title row with "About this page" */
+    .page-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 16px;
+      min-width: 0;
+    }
+
+    .page-title-row > h2 { margin: 0; }
+
+    .page-title-row .about-page-btn { margin: 0; }
+
+    /* Heading to content: the container's own gap, no extra margins */
+    body.is-logged-in .dashboard :is(h2, h3) + * { margin-top: 0; }
+
+    body.is-logged-in .dashboard .phase-list,
+    body.is-logged-in .dashboard .feed-list,
+    body.is-logged-in .dashboard .metrics,
+    body.is-logged-in .dashboard .tool-chain,
+    body.is-logged-in .dashboard .readiness-list,
+    body.is-logged-in .dashboard .recent-actions {
+      margin-top: 0;
+      margin-bottom: 0;
+    }
+
+    body.is-logged-in .dashboard .feed {
+      display: grid;
+      gap: 16px;
+    }
+
+    /* Small groups use 8px, card grids 16px */
+    body.is-logged-in .dashboard :is(.scenario-meta, .task-actions, .pill-row, .view-buttons) { gap: 8px; }
+
+    /* Inner boxes use the card padding */
+    body.is-logged-in .dashboard :is(.objective-progress, .ai-stream) { padding: 16px; }
+
+    @media (max-width: 920px) {
+      body.is-logged-in .app { padding: 0 10px 16px; gap: 12px; }
+      body.is-logged-in .incident-command { padding: 16px; }
+    }

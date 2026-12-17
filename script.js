@@ -5754,7 +5754,12 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
     about.className = "about-page-btn";
     about.textContent = "About this page";
     about.setAttribute("aria-haspopup", "dialog");
-    heading.insertAdjacentElement("afterend", about);
+    // Title and "About this page" share one row, so spacing below the title is the same everywhere.
+    const row = document.createElement("div");
+    row.className = "page-title-row";
+    heading.insertAdjacentElement("beforebegin", row);
+    row.appendChild(heading);
+    row.appendChild(about);
     about.addEventListener("click", () => {
       const text = intro.textContent.trim();
       openHelp(heading.textContent.trim(), `<section class="help-section"><p>${text.replace(/[&<>]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[ch]))}</p></section>`);
