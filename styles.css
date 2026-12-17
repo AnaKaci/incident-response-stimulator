@@ -6029,3 +6029,15 @@
     }
 
     body.is-logged-in .dashboard .panel > .actions { margin-top: 0; }
+
+    /* AppSec overview: an empty summary box must not add a second gap */
+    body.is-logged-in .dashboard .tradeoff-grid:empty,
+    body.is-logged-in .dashboard .status-light-row:empty {
+      display: none;
+    }
+
+    /* Small label above a panel title sits 4px above it */
+    body.is-logged-in .dashboard .panel > .session-badge:first-child {
+      justify-self: start;
+      margin-bottom: -12px;
+    }
