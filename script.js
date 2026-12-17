@@ -1191,7 +1191,8 @@
           legalDataClasses: state.legalDataClasses,
           legalExposureSaved: state.legalExposureSaved,
           legalDecisionRecorded: state.legalDecisionRecorded,
-          legalComms: state.legalComms
+          legalComms: state.legalComms,
+          paused: state.paused
         },
         runtime: scenarioRuntime ? scenarioRuntime.serialize() : null
       };
@@ -1246,6 +1247,8 @@
           return;
         }
         Object.assign(state, payload.state);
+        state.paused = Boolean(payload.state.paused);
+        if (els.pauseSimulationBtn) els.pauseSimulationBtn.textContent = state.paused ? "Resume simulation" : "Pause simulation";
         initializeScenarioRuntime(payload.runtime);
         state.scenarioStarted = true;
         renderLogin();
@@ -5293,6 +5296,7 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
       state.paused = !state.paused;
       els.pauseSimulationBtn.textContent = state.paused ? "Resume simulation" : "Pause simulation";
       logAction(state.paused ? "Simulation paused for demo" : "Simulation resumed");
+      if (state.scenarioStarted) saveExerciseState(false, true);
       toast(state.paused ? "Simulation paused" : "Simulation resumed", state.paused ? "Incident clock and attacker movement are stopped." : `Demo speed ${state.demoSpeed}x active.`);
     });
     if (els.saveExerciseBtn) els.saveExerciseBtn.addEventListener("click", () => saveExerciseState(true));
@@ -5539,6 +5543,11 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
     }
 
     let authRun = 0;
+    function finishRestoring() {
+      document.documentElement.classList.remove("restoring");
+    }
+    window.setTimeout(finishRestoring, 8000);
+
     window.addEventListener("simauth:change", async () => {
       const authApi = window.SimAuth;
       const run = ++authRun;
@@ -5551,6 +5560,7 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
         authMode = "signin";
         renderLogin();
         showPage("roles");
+        finishRestoring();
         return;
       }
       if (!state.loggedIn) restoreSavedSession();
@@ -5574,6 +5584,7 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
         renderLogin();
         showPage("roles");
       }
+      finishRestoring();
     });
 
     // Autosave: to this browser every 10 seconds and when the page is left,

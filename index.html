@@ -10,6 +10,10 @@
       var loc = window.location;
       var dir = loc.pathname.replace(/[^/]*$/, "");
       var route = new URLSearchParams(loc.search).get("route");
+      // A remembered sign-in: show a loading screen, not the sign-in page, while it is confirmed.
+      try {
+        if (window.localStorage.getItem("incident-response-simulator-session")) document.documentElement.classList.add("restoring");
+      } catch (error) { /* storage unavailable */ }
       if (route !== null) {
         window.history.replaceState(null, "", dir + route.replace(/^\/+/, "") + loc.hash);
       } else if (/\/index\.html$/.test(loc.pathname)) {
