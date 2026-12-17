@@ -5748,3 +5748,116 @@
       border-radius: 8px;
       font-size: 13px;
     }
+
+    /* ===== Student focus layout ===== */
+    /* Dashboard: wide main column, side column for details */
+    body.is-logged-in[data-active-page="warroom"] .dashboard,
+    body.is-appsec[data-active-page="warroom"] .dashboard,
+    body.is-legal[data-active-page="warroom"] .dashboard {
+      grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+      align-items: start;
+    }
+
+    body.is-logged-in[data-active-page="warroom"] .center { grid-column: 1; grid-row: 1 / span 2; }
+    body.is-logged-in[data-active-page="warroom"] .left { grid-column: 2; grid-row: 1; position: static; }
+    body.is-logged-in[data-active-page="warroom"] .right { grid-column: 2; grid-row: 2; }
+
+    @media (max-width: 920px) {
+      body.is-logged-in[data-active-page="warroom"] .dashboard { grid-template-columns: minmax(0, 1fr); }
+      body.is-logged-in[data-active-page="warroom"] .center,
+      body.is-logged-in[data-active-page="warroom"] .left,
+      body.is-logged-in[data-active-page="warroom"] .right { grid-column: 1; grid-row: auto; }
+    }
+
+    /* Folding panels */
+    .foldable { position: relative; }
+    .fold-heading { cursor: pointer; padding-right: 64px; }
+    .fold-toggle {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      min-height: 28px;
+      padding: 4px 10px;
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: 8px;
+      color: #10B981;
+      background: rgba(255, 255, 255, .03);
+      font: 500 12px/1 "Inter", ui-sans-serif, system-ui, sans-serif;
+      cursor: pointer;
+    }
+    .fold-toggle:focus-visible { outline: 2px solid #10B981; outline-offset: 2px; }
+    .foldable.is-folded > *:not(:first-child):not(.fold-toggle) { display: none !important; }
+
+    /* "More" menu in the incident bar */
+    .exercise-menu-wrap { position: relative; }
+    .exercise-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      z-index: 60;
+      display: grid;
+      gap: 8px;
+      min-width: 220px;
+      padding: 12px;
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: 10px;
+      background: rgba(9, 12, 12, .98);
+      box-shadow: 0 16px 48px rgba(0, 0, 0, .5);
+    }
+    .exercise-menu[hidden] { display: none; }
+    .exercise-menu .btn { justify-content: flex-start; width: 100%; }
+    .exercise-menu-speed { display: grid; gap: 4px; color: rgba(235, 235, 235, .6); font-size: 12px; }
+
+    /* How-to-play note */
+    body.is-logged-in .how-to-play { position: relative; }
+    .how-to-play[hidden] { display: none !important; }
+    .how-to-play-steps { display: grid; gap: 6px; margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.5; }
+    .how-to-play-close { justify-self: start; }
+
+    /* Compact how-to-play strip so the objective stays on the first screen */
+    body.is-logged-in .dashboard .how-to-play {
+      gap: 10px;
+      padding: 16px 20px;
+    }
+
+    body.is-logged-in .dashboard .how-to-play h2 {
+      font-size: 17px;
+      padding-right: 90px;
+    }
+
+    .how-to-play .how-to-play-close {
+      position: absolute;
+      top: 12px;
+      right: 16px;
+    }
+
+    @media (min-width: 921px) {
+      .how-to-play-steps {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+    }
+
+    @media (max-width: 920px) {
+      /* Phones and tablets: objective first, details after */
+      body.is-logged-in[data-active-page="warroom"] .center { grid-row: 1; }
+      body.is-logged-in[data-active-page="warroom"] .left { grid-row: 2; }
+      body.is-logged-in[data-active-page="warroom"] .right { grid-row: 3; }
+    }
+
+    @media (max-width: 640px) {
+      /* Let the title wrap so it never runs under the header buttons */
+      body.is-logged-in .topbar { flex: 1; min-width: 0; }
+      body.is-logged-in .topbar-title { min-width: 0; }
+      body.is-logged-in .topbar h1 {
+        font-size: 15px;
+        line-height: 1.1;
+        white-space: normal;
+      }
+      body.is-logged-in .app-header .login-panel { flex: none; gap: 6px; }
+      body.is-logged-in #switchRoleBtn,
+      body.is-logged-in #signOutBtn {
+        padding: 6px 8px;
+        font-size: 12px;
+      }
+    }

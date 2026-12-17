@@ -86,14 +86,22 @@
       <div><span class="small">Attacker stage</span><div class="attacker-stage" id="attackerStage">RECON</div></div>
       <div class="sim-controls" aria-label="Simulation controls">
         <button class="btn ghost" id="pauseSimulationBtn" type="button">Pause simulation</button>
-        <button class="btn ghost" id="restart" type="button">Restart current scenario</button>
         <button class="btn ghost" id="saveExerciseBtn" type="button">Save exercise</button>
-        <button class="btn ghost" id="resumeExerciseBtn" type="button">Resume saved</button>
-        <select id="demoSpeedSelect" aria-label="Demo speed">
-          <option value="0.5">Demo speed 0.5x</option>
-          <option value="1" selected>Demo speed 1x</option>
-          <option value="2">Demo speed 2x</option>
-        </select>
+        <div class="exercise-menu-wrap">
+          <button class="btn ghost exercise-menu-toggle" id="exerciseMenuToggle" type="button" aria-expanded="false" aria-controls="exerciseMenu">More</button>
+          <div class="exercise-menu" id="exerciseMenu" hidden>
+            <button class="btn ghost" id="restart" type="button">Restart current scenario</button>
+            <button class="btn ghost" id="resumeExerciseBtn" type="button">Resume saved</button>
+            <label class="exercise-menu-speed">
+              <span>Speed</span>
+              <select id="demoSpeedSelect" aria-label="Demo speed">
+                <option value="0.5">Demo speed 0.5x</option>
+                <option value="1" selected>Demo speed 1x</option>
+                <option value="2">Demo speed 2x</option>
+              </select>
+            </label>
+          </div>
+        </div>
       </div>
       <div class="live-strip" aria-label="Real-time incident telemetry">
         <div class="live-chip"><b id="livePacketLabel">Packet stream</b><span id="livePacket">waiting for signal</span></div>
@@ -151,6 +159,16 @@
         </div>
 
         <div class="page-section active" data-page-section="warroom">
+        <section class="panel how-to-play" id="howToPlay" hidden>
+          <h2>How to play</h2>
+          <ol class="how-to-play-steps">
+            <li><b>Read your objective.</b> It says what to do next.</li>
+            <li><b>Use its buttons.</b> Each one opens the page you need.</li>
+            <li><b>Watch the progress list.</b> It ticks off as you work.</li>
+          </ol>
+          <p class="small">Every page is in the menu (&#9776;). Panels on the right open with a click.</p>
+          <button class="btn ghost how-to-play-close" id="howToPlayClose" type="button">Got it</button>
+        </section>
         <div data-role-partial="incidentCommander:warroom"></div>
         <div data-role-partial="appsecEngineer:warroom"></div>
         <section class="panel current-objective">

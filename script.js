@@ -5559,3 +5559,116 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
     if (!document.body.classList.contains("is-logged-in")) setOpen(false);
   }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 })();
+
+// Student-friendly layout helpers: the exercise "More" menu, the how-to-play note,
+// and side panels that fold down to their title. None of these change what the
+// simulator does; they only show or hide existing content.
+(function setupFocusLayout() {
+  const STORE_KEY = "incident-response-simulator-layout";
+  let prefs = {};
+  try { prefs = JSON.parse(window.localStorage.getItem(STORE_KEY) || "{}"); } catch (error) { prefs = {}; }
+  const savePrefs = () => {
+    try { window.localStorage.setItem(STORE_KEY, JSON.stringify(prefs)); } catch (error) { /* layout still works */ }
+  };
+
+  // "More" menu in the incident bar.
+  const menuToggle = document.getElementById("exerciseMenuToggle");
+  const menu = document.getElementById("exerciseMenu");
+  if (menuToggle && menu) {
+    const setMenu = open => {
+      menu.hidden = !open;
+      menuToggle.setAttribute("aria-expanded", String(open));
+    };
+    menuToggle.addEventListener("click", event => {
+      event.stopPropagation();
+      setMenu(menu.hidden);
+    });
+    menu.addEventListener("click", event => {
+      if (event.target.closest("button")) setMenu(false);
+    });
+    document.addEventListener("click", event => {
+      if (!menu.hidden && !event.target.closest(".exercise-menu-wrap")) setMenu(false);
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && !menu.hidden) {
+        setMenu(false);
+        menuToggle.focus();
+      }
+    });
+  }
+
+  // How-to-play note, shown until dismissed.
+  const howTo = document.getElementById("howToPlay");
+  const howToClose = document.getElementById("howToPlayClose");
+  if (howTo && howToClose) {
+    howTo.hidden = Boolean(prefs.howToPlayDismissed);
+    howToClose.addEventListener("click", () => {
+      howTo.hidden = true;
+      prefs.howToPlayDismissed = true;
+      savePrefs();
+    });
+  }
+
+  // Folding panels.
+  const titleOf = el => {
+    const heading = el.firstElementChild;
+    return heading ? heading.textContent.trim().replace(/\s+/g, " ").slice(0, 60) : "";
+  };
+  const keyOf = el => el.dataset.foldKey;
+
+  function makeFoldable(el, key, openByDefault) {
+    if (el.dataset.foldKey) return;
+    el.dataset.foldKey = key;
+    el.classList.add("foldable");
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "fold-toggle";
+    el.appendChild(toggle);
+    const apply = open => {
+      el.classList.toggle("is-folded", !open);
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.textContent = open ? "Hide" : "Show";
+      toggle.setAttribute("aria-label", `${open ? "Hide" : "Show"} ${titleOf(el) || "section"}`);
+    };
+    const stored = prefs.folds && Object.prototype.hasOwnProperty.call(prefs.folds, key) ? prefs.folds[key] : openByDefault;
+    apply(stored);
+    const flip = () => {
+      const open = el.classList.contains("is-folded");
+      apply(open);
+      prefs.folds = prefs.folds || {};
+      prefs.folds[keyOf(el)] = open;
+      savePrefs();
+    };
+    toggle.addEventListener("click", flip);
+    const heading = el.firstElementChild;
+    if (heading && heading !== toggle) {
+      heading.classList.add("fold-heading");
+      heading.addEventListener("click", flip);
+    }
+  }
+
+  // Side panels on the dashboard: everything in the left and right columns
+  // except the evidence timeline, which belongs to the Evidence page.
+  const sidePanels = [...document.querySelectorAll(".dashboard .left .panel, .dashboard .right .panel")]
+    .filter(panel => !panel.closest('[data-page-section="evidence"]'));
+  sidePanels.forEach((panel, index) => {
+    const key = panel.querySelector("[id]") ? `side:${panel.querySelector("[id]").id}` : `side:${index}`;
+    const isMetrics = Boolean(panel.querySelector(".metrics"));
+    makeFoldable(panel, key, isMetrics);
+  });
+
+  // Commander's secondary blocks: keep the priority and stakeholders open.
+  const commander = document.getElementById("commanderWarRoom");
+  if (commander) {
+    [
+      ["decisionTradeoffs", "cmd:consequences"],
+      ["commanderAttackSummary", "cmd:summary"],
+      ["commanderTimeline", "cmd:timeline"],
+      ["commanderDecisionLog", "cmd:log"]
+    ].forEach(([id, key]) => {
+      const content = document.getElementById(id);
+      const block = content ? content.parentElement : null;
+      if (block && block.firstElementChild && /^H[23]$/.test(block.firstElementChild.tagName)) makeFoldable(block, key, false);
+    });
+  }
+})();
