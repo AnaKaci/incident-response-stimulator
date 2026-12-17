@@ -4112,7 +4112,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       const scenarioIdle = state.loggedIn && !state.scenarioStarted;
       document.body.classList.toggle("scenario-idle", scenarioIdle);
       updateResumeButton();
-      document.querySelectorAll(".nav-btn").forEach(button => {
+      document.querySelectorAll(".nav-btn[data-page]").forEach(button => {
         const allowed = state.loggedIn && roleAccess[state.role].pages.includes(button.dataset.page);
         button.classList.toggle("is-hidden-for-role", !allowed);
         button.disabled = scenarioIdle && button.dataset.page !== "scenarios";
@@ -5036,7 +5036,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       }
     });
 
-    document.querySelectorAll(".nav-btn").forEach(button => {
+    document.querySelectorAll(".nav-btn[data-page]").forEach(button => {
       button.addEventListener("click", () => showPage(button.dataset.page));
     });
     document.querySelectorAll("[data-page-shortcut]").forEach(button => {
@@ -5671,17 +5671,94 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
     });
   }
 
-  // How-to-play note, shown until dismissed.
-  const howTo = document.getElementById("howToPlay");
-  const howToClose = document.getElementById("howToPlayClose");
-  if (howTo && howToClose) {
-    howTo.hidden = Boolean(prefs.howToPlayDismissed);
-    howToClose.addEventListener("click", () => {
-      howTo.hidden = true;
-      prefs.howToPlayDismissed = true;
-      savePrefs();
-    });
+  // Help pop-up: the full guide (sidebar "Help", and once on the first sign-in)
+  // and "About this page" pop-ups built from each page's description.
+  const helpModal = document.getElementById("helpModal");
+  const helpTitle = document.getElementById("helpModalTitle");
+  const helpBody = document.getElementById("helpModalBody");
+  const helpClose = document.getElementById("helpModalClose");
+  const GUIDE_HTML = `
+    <section class="help-section">
+      <h3>Your goal</h3>
+      <p>You're one member of an incident response team. Work through the incident in your role until it can be closed with a report.</p>
+    </section>
+    <section class="help-section">
+      <h3>How each step works</h3>
+      <ol>
+        <li><b>Read your objective</b> at the top of the Dashboard. It says what to do next.</li>
+        <li><b>Use its buttons.</b> Each one opens the page you need.</li>
+        <li><b>Watch the progress list.</b> It ticks off as you work, then the next objective appears.</li>
+      </ol>
+    </section>
+    <section class="help-section">
+      <h3>Finding your way</h3>
+      <p>The menu (&#9776;) lists every page your role can use. Pages unlock once a scenario is running. On the Dashboard, the panels on the right open with <b>Show</b>. Pages with a description have an <b>About this page</b> button.</p>
+    </section>
+    <section class="help-section">
+      <h3>Saving</h3>
+      <p>Your progress saves itself every few seconds, and to your account about once a minute. <b>Save exercise</b> saves right away. Refresh the page or sign in on another device and you'll pick up where you left off.</p>
+    </section>
+    <section class="help-section">
+      <h3>Controls</h3>
+      <p><b>Pause simulation</b> stops the clock. <b>More</b> has Restart, Resume saved and the speed setting. <b>Switch role</b> lets you play the same incident from another seat.</p>
+    </section>
+    <section class="help-section">
+      <h3>The four roles</h3>
+      <ul>
+        <li><b>SOC Analyst:</b> checks alerts, collects evidence and escalates.</li>
+        <li><b>Incident Commander:</b> decides on containment and keeps everyone informed.</li>
+        <li><b>AppSec Engineer:</b> reproduces the flaw, fixes the code and tests the fix.</li>
+        <li><b>Legal / Compliance:</b> works out what data was exposed and who must be told.</li>
+      </ul>
+    </section>`;
+  let lastFocus = null;
+  function openHelp(title, html) {
+    if (!helpModal) return;
+    lastFocus = document.activeElement;
+    helpTitle.textContent = title;
+    helpBody.innerHTML = html;
+    helpModal.hidden = false;
+    helpClose.focus();
   }
+  function closeHelp() {
+    if (!helpModal || helpModal.hidden) return;
+    helpModal.hidden = true;
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  if (helpModal) {
+    helpClose.addEventListener("click", closeHelp);
+    helpModal.addEventListener("click", event => { if (event.target === helpModal) closeHelp(); });
+    document.addEventListener("keydown", event => { if (event.key === "Escape") closeHelp(); });
+    const helpNav = document.getElementById("helpNavBtn");
+    if (helpNav) helpNav.addEventListener("click", () => openHelp("How to use the simulator", GUIDE_HTML));
+    // First sign-in into a role: show the guide once.
+    new MutationObserver(() => {
+      if (document.body.classList.contains("is-logged-in") && !prefs.helpSeen) {
+        prefs.helpSeen = true;
+        savePrefs();
+        window.setTimeout(() => openHelp("How to use the simulator", GUIDE_HTML), 400);
+      }
+    }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  }
+
+  // "About this page": the description under each page title moves into a pop-up.
+  document.querySelectorAll(".page-section > .panel").forEach(panel => {
+    const heading = panel.querySelector(":scope > h2, :scope > div > h2");
+    const intro = heading ? heading.parentElement.querySelector(":scope > h2 + p.small") : null;
+    if (!heading || !intro || panel.dataset.aboutReady) return;
+    panel.dataset.aboutReady = "true";
+    intro.classList.add("page-intro-hidden");
+    const about = document.createElement("button");
+    about.type = "button";
+    about.className = "about-page-btn";
+    about.textContent = "About this page";
+    about.setAttribute("aria-haspopup", "dialog");
+    heading.insertAdjacentElement("afterend", about);
+    about.addEventListener("click", () => {
+      const text = intro.textContent.trim();
+      openHelp(heading.textContent.trim(), `<section class="help-section"><p>${text.replace(/[&<>]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[ch]))}</p></section>`);
+    });
+  });
 
   // Folding panels.
   const titleOf = el => {

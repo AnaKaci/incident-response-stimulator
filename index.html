@@ -76,6 +76,10 @@
         <span class="nav-group-label" id="nav-group-close-out">Close out</span>
         <button class="nav-btn" type="button" data-page="reportbuilder" id="reportBuilderNavBtn">Report Builder</button>
       </div>
+      <div class="nav-group" role="group" aria-labelledby="nav-group-help">
+        <span class="nav-group-label" id="nav-group-help">Help</span>
+        <button class="nav-btn nav-help-btn" type="button" id="helpNavBtn" aria-haspopup="dialog">How to use the simulator</button>
+      </div>
       <p class="nav-locked-note">Start a scenario to open the other pages.</p>
     </nav>
     <div class="nav-backdrop" id="navBackdrop" aria-hidden="true"></div>
@@ -159,16 +163,6 @@
         </div>
 
         <div class="page-section active" data-page-section="warroom">
-        <section class="panel how-to-play" id="howToPlay" hidden>
-          <h2>How to play</h2>
-          <ol class="how-to-play-steps">
-            <li><b>Read your objective.</b> It says what to do next.</li>
-            <li><b>Use its buttons.</b> Each one opens the page you need.</li>
-            <li><b>Watch the progress list.</b> It ticks off as you work.</li>
-          </ol>
-          <p class="small">Every page is in the menu (&#9776;). Panels on the right open with a click.</p>
-          <button class="btn ghost how-to-play-close" id="howToPlayClose" type="button">Got it</button>
-        </section>
         <div data-role-partial="incidentCommander:warroom"></div>
         <div data-role-partial="appsecEngineer:warroom"></div>
         <section class="panel current-objective">
@@ -423,6 +417,15 @@
 
     <section class="panel report" id="report"></section>
     <aside class="panel drawer" id="eventDrawer"></aside>
+    <div class="help-modal" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle" hidden>
+      <div class="drawer-card simulation-card help-card" role="document">
+        <div class="drawer-head">
+          <h2 id="helpModalTitle">How to use the simulator</h2>
+          <button class="btn ghost" id="helpModalClose" type="button">Close</button>
+        </div>
+        <div class="help-body" id="helpModalBody"></div>
+      </div>
+    </div>
     <div class="toast-stack" id="toastStack"></div>
     <div class="context-menu" id="contextMenu">
       <button type="button" data-context-action="evidence">Add to evidence</button>
