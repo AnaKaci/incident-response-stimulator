@@ -634,7 +634,8 @@
 
     function saveSession(account) {
       try {
-        window.localStorage.setItem(SESSION_KEY, JSON.stringify({ username: account.username }));
+        const uid = window.SimAuth && window.SimAuth.user ? window.SimAuth.user.uid : null;
+        window.localStorage.setItem(SESSION_KEY, JSON.stringify({ username: account.username, uid }));
       } catch (error) {
         // Training still works if storage is unavailable.
       }
@@ -652,7 +653,12 @@
       try {
         const saved = JSON.parse(window.localStorage.getItem(SESSION_KEY) || "null");
         const account = saved?.username ? demoAccounts[saved.username] : null;
-        if (!account) return;
+        // Only reopen a role that this same signed-in account picked; anyone else chooses again.
+        const uid = window.SimAuth && window.SimAuth.user ? window.SimAuth.user.uid : null;
+        if (!account || !uid || saved.uid !== uid) {
+          clearSavedSession();
+          return;
+        }
         state.user = account;
         state.role = account.role;
         state.loggedIn = true;
@@ -808,7 +814,10 @@
       if (els.scenarioDifficulty) els.scenarioDifficulty.value = state.difficulty;
       const modes = simulationTools.difficultyModes || {};
       const mode = modes[state.difficulty] || modes.Intermediate || {};
-      els.scenarioCatalog.innerHTML = scenarioCatalog.map(scenario => {
+      const roleScenarios = state.loggedIn
+        ? scenarioCatalog.filter(scenario => (scenario.availableRoles || []).includes(state.role))
+        : scenarioCatalog;
+      els.scenarioCatalog.innerHTML = roleScenarios.map(scenario => {
         const active = state.scenarioId === scenario.id && state.scenarioStarted;
         const rolesText = (scenario.availableRoles || []).join(", ");
         return `<article class="scenario-card ${active ? "active" : ""} ${scenario.referenceImplementation ? "reference" : "draft"}">
@@ -871,6 +880,7 @@
       showPage(roleAccess[state.role].home);
       logAction(`Started scenario: ${scenario.title} (${state.difficulty})`, "Exercise Control");
       toast("Exercise started", `${scenario.title} is active at ${state.difficulty} difficulty.`);
+      if (state.user) openRoleBriefing(state.user);
     }
 
     function previewScenario(id) {
@@ -3514,7 +3524,6 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         renderTerminal();
         showPage(roleAccess[state.role].home);
         logAction(`Role login and handoff received: ${account.role}`, account.name);
-        openRoleBriefing(account);
         renderAI("next");
         return;
         if (state.role === "Incident Commander") {
