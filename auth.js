@@ -102,6 +102,12 @@ const SimAuth = {
     }, { merge: true });
   },
 
+  async loadProfile() {
+    if (!SimAuth.user) return null;
+    const snapshot = await getDoc(doc(db, "users", SimAuth.user.uid));
+    return snapshot.exists() ? snapshot.data() : null;
+  },
+
   // Progress: the same save the app keeps in localStorage, stored as JSON text.
   async saveProgress(payload) {
     if (!SimAuth.user) throw new Error("Not signed in");

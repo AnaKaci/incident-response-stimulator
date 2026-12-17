@@ -628,6 +628,11 @@
     };
 
     const EXERCISE_SAVE_KEY = "incident-response-simulator-exercise";
+    // Saved exercises are kept per signed-in account, so two people on one browser never mix.
+    function exerciseKey() {
+      const uid = window.SimAuth && window.SimAuth.user ? window.SimAuth.user.uid : "guest";
+      return `${EXERCISE_SAVE_KEY}:${uid}`;
+    }
     const simulationTools = window.IRSimulation || {};
     let scenarioRuntime = null;
     let scenarioCatalog = simulationTools.catalog || [];
@@ -1124,7 +1129,9 @@
       toast(event.title || "Simulation event", event.message || "Scenario state changed.", event.severity === "LOW" ? "good" : "bad");
     }
 
-    function saveExerciseState(showToast = true) {
+    let lastCloudSaveAt = 0;
+
+    function saveExerciseState(showToast = true, toCloud = true) {
       const payload = {
         savedAt: new Date().toISOString(),
         state: {
@@ -1189,16 +1196,17 @@
         runtime: scenarioRuntime ? scenarioRuntime.serialize() : null
       };
       try {
-        window.localStorage.setItem(EXERCISE_SAVE_KEY, JSON.stringify(payload));
+        window.localStorage.setItem(exerciseKey(), JSON.stringify(payload));
       } catch (error) {
         // The account copy below still works without browser storage.
       }
       updateResumeButton();
       const authApi = window.SimAuth;
-      if (authApi && authApi.user) {
+      if (authApi && authApi.user && toCloud) {
+        lastCloudSaveAt = Date.now();
         authApi.saveProgress(payload)
           .then(() => { if (showToast) toast("Exercise saved", "Progress saved to your account."); })
-          .catch(() => toast("Saved on this device only", "Your account copy couldn't be saved. Try again in a moment.", "bad"));
+          .catch(() => { if (showToast) toast("Saved on this device only", "Your account copy couldn't be saved. Try again in a moment.", "bad"); });
       } else if (showToast) {
         toast("Exercise saved", "Progress saved in this browser.");
       }
@@ -1207,7 +1215,7 @@
     function updateResumeButton() {
       if (!els.resumeExerciseBtn) return;
       let hasSave = Boolean(window.SimAuth && window.SimAuth.user);
-      try { hasSave = hasSave || Boolean(window.localStorage.getItem(EXERCISE_SAVE_KEY)); } catch (error) { /* keep account state */ }
+      try { hasSave = hasSave || Boolean(window.localStorage.getItem(exerciseKey())); } catch (error) { /* keep account state */ }
       els.resumeExerciseBtn.hidden = !hasSave;
     }
 
@@ -1224,14 +1232,14 @@
         }
       }
       try {
-        if (!payload) payload = JSON.parse(window.localStorage.getItem(EXERCISE_SAVE_KEY) || "null");
+        if (!payload) payload = JSON.parse(window.localStorage.getItem(exerciseKey()) || "null");
       } catch (error) {
         payload = null;
       }
       applySavedExercise(payload, source);
     }
 
-    function applySavedExercise(payload, source) {
+    function applySavedExercise(payload, source, quiet = false) {
       try {
         if (!payload?.state) {
           toast("No saved exercise", "Start and save an exercise first.", "bad");
@@ -1249,8 +1257,10 @@
         renderSocInbox();
         renderEvidenceGame();
         renderReportBuilder();
+        if (quiet) return true;
         showPage(state.scenarioStarted ? roleAccess[state.role].home : "scenarios");
         toast("Exercise resumed", `${state.scenarioTitle} restored from ${source}.`);
+        return true;
       } catch (error) {
         toast("Resume failed", "Saved exercise could not be parsed.", "bad");
       }
@@ -3524,6 +3534,14 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         renderTerminal();
         showPage(roleAccess[state.role].home);
         logAction(`Role login and handoff received: ${account.role}`, account.name);
+        if (!state.scenarioStarted) {
+          restoreExerciseForRole().then(restored => {
+            if (restored) {
+              renderLogin();
+              showPage("warroom");
+            }
+          });
+        }
         renderAI("next");
         return;
         if (state.role === "Incident Commander") {
@@ -3610,6 +3628,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         <button class="btn ghost" id="switchRoleBtn" type="button">Switch role</button>
         <button class="btn ghost" id="signOutBtn" type="button">Sign out</button>`;
       $("signOutBtn").addEventListener("click", () => {
+        if (state.scenarioStarted) saveExerciseState(false, true);
         if (window.SimAuth) window.SimAuth.signOut();
       });
       $("switchRoleBtn").addEventListener("click", () => {
@@ -5489,25 +5508,66 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
     renderLegal();
     renderApprovals();
     renderRecentActions();
-    window.addEventListener("simauth:change", () => {
-      const authApi = window.SimAuth;
-      if (!authApi.user) {
-        if (state.loggedIn) {
-          clearSavedSession();
-          state.loggedIn = false;
-          state.user = null;
-          state.selectedLoginRole = null;
+    function restoreRoleFromProfile(profile, progress) {
+      // The role of a running saved exercise wins; otherwise the last role picked.
+      const role = progress?.state?.scenarioStarted && progress.state.role ? progress.state.role : profile && profile.lastRole;
+      const account = role ? Object.values(demoAccounts).find(item => item.role === role) : null;
+      if (!account) return;
+      state.user = account;
+      state.role = account.role;
+      state.loggedIn = true;
+      state.selectedLoginRole = null;
+      saveSession(account);
+    }
+
+    async function restoreExerciseForRole() {
+      let payload = null;
+      let source = "this browser";
+      try { payload = JSON.parse(window.localStorage.getItem(exerciseKey()) || "null"); } catch (error) { payload = null; }
+      if (!payload?.state && window.SimAuth && window.SimAuth.user) {
+        try {
+          payload = await window.SimAuth.loadProgress();
+          source = "your account";
+        } catch (error) {
+          payload = null;
         }
+      }
+      if (!payload?.state || !payload.state.scenarioStarted || payload.state.role !== state.role) return false;
+      const restored = applySavedExercise(payload, source, true);
+      if (restored) toast("Welcome back", `${state.scenarioTitle} picked up where you left off.`);
+      return Boolean(restored);
+    }
+
+    let authRun = 0;
+    window.addEventListener("simauth:change", async () => {
+      const authApi = window.SimAuth;
+      const run = ++authRun;
+      if (!authApi.user) {
+        // Signing out keeps the remembered role for this account; it is tied to the account ID.
+        state.loggedIn = false;
+        state.user = null;
+        state.selectedLoginRole = null;
+        state.scenarioStarted = false;
         authMode = "signin";
         renderLogin();
         showPage("roles");
         return;
       }
       if (!state.loggedIn) restoreSavedSession();
+      if (!state.loggedIn) {
+        try {
+          const [profile, progress] = await Promise.all([authApi.loadProfile(), authApi.loadProgress().catch(() => null)]);
+          restoreRoleFromProfile(profile, progress);
+        } catch (error) { /* role picker instead */ }
+        if (run !== authRun) return;
+      }
       if (state.loggedIn) {
         state.user = { ...state.user, name: authApi.displayName };
+        authApi.saveProfile({ lastRole: state.role }).catch(() => {});
+        if (!state.scenarioStarted) await restoreExerciseForRole();
+        if (run !== authRun) return;
         renderLogin();
-        const target = initialRoutePage || document.body.dataset.activePage || (state.scenarioStarted ? "warroom" : "scenarios");
+        const target = initialRoutePage || (state.scenarioStarted ? "warroom" : "scenarios");
         initialRoutePage = null;
         showPage(target);
       } else {
@@ -5515,6 +5575,20 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
         showPage("roles");
       }
     });
+
+    // Autosave: to this browser every 10 seconds and when the page is left,
+    // and to the account about once a minute while an exercise is running.
+    function autosaveExercise(forceCloud) {
+      if (!state.loggedIn || !state.scenarioStarted) return;
+      const cloudDue = forceCloud || Date.now() - lastCloudSaveAt > 60000;
+      saveExerciseState(false, cloudDue);
+    }
+    window.setInterval(() => autosaveExercise(false), 10000);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") autosaveExercise(true);
+    });
+    window.addEventListener("pagehide", () => autosaveExercise(true));
+
     if (window.SimAuth && window.SimAuth.ready) window.dispatchEvent(new CustomEvent("simauth:change"));
     initInteractiveCards();
     initLandingMotion();
