@@ -4,7 +4,7 @@
     leftMetrics: `
         <div class="panel card legal-only">
           <h2>Compliance Metrics</h2>
-          <div class="metrics" id="complianceMetrics" style="margin-top: 12px;"></div>
+          <div class="metrics" id="complianceMetrics"></div>
         </div>`,
     workspace: `
         <div class="page-section" data-page-section="legal">

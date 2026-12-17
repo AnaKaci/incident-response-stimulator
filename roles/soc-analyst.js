@@ -4,7 +4,7 @@
     leftMetrics: `
         <div class="panel card analyst-only">
           <h2>Incident Metrics</h2>
-          <div class="metrics" style="margin-top: 12px;">
+          <div class="metrics">
             <div class="card metric">
               <span class="small">Attacker progress</span>
               <strong id="attackerProgressMetric">0%</strong>
@@ -115,7 +115,7 @@
           <div class="incident-head">
             <div>
               <div class="pill-row" id="phaseTags"></div>
-              <h2 id="phaseTitle" style="margin-top: 8px;"></h2>
+              <h2 id="phaseTitle"></h2>
             </div>
             <div class="clock" id="clock">09:12</div>
           </div>

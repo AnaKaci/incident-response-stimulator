@@ -4,7 +4,7 @@
     leftMetrics: `
         <div class="panel card commander-only">
           <h2>Command Metrics</h2>
-          <div class="metrics" id="commandMetrics" style="margin-top: 12px;"></div>
+          <div class="metrics" id="commandMetrics"></div>
         </div>`,
     warroom: `
         <section class="panel commander-panel commander-only" id="commanderWarRoom">

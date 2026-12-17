@@ -338,7 +338,7 @@
     .small {
       color: var(--muted);
       font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
-      font-size: 13px;
+      font-size: 15px;
       line-height: 1.45;
       letter-spacing: 0;
       text-transform: none;
@@ -370,7 +370,7 @@
 
     .flag-card strong {
       color: var(--green);
-      font-size: 14px;
+      font-size: 15px;
       position: relative;
     }
 
@@ -383,7 +383,7 @@
       background: rgba(16, 185, 129, .07);
       color: var(--cyan);
       cursor: pointer;
-      font-size: 12px;
+      font-size: 14px;
     }
 
     .ctf-hidden {
@@ -524,7 +524,7 @@
       grid-template-columns: 110px minmax(0, 1fr);
       gap: 10px;
       color: var(--muted);
-      font-size: 13px;
+      font-size: 15px;
     }
 
     .stakeholder-row b,
@@ -568,7 +568,7 @@
       gap: 8px;
       align-items: start;
       color: var(--muted);
-      font-size: 13px;
+      font-size: 15px;
       line-height: 1.45;
     }
 
@@ -594,7 +594,7 @@
     .custody-actions button {
       min-height: 30px;
       padding: 5px 8px;
-      font-size: 12px;
+      font-size: 14px;
     }
 
     .sim-controls {
@@ -659,7 +659,7 @@
 
     .metric-delta {
       color: var(--green);
-      font-size: 12px;
+      font-size: 14px;
       min-height: 14px;
     }
 
@@ -673,7 +673,7 @@
       border-radius: 8px;
       padding: 12px;
       color: #EBEBEB;
-      font: 13px/1.55 Consolas, "Liberation Mono", monospace;
+      font: 14px/1.55 Consolas, "Liberation Mono", monospace;
       overflow-wrap: anywhere;
       min-height: 112px;
       position: relative;
@@ -802,7 +802,7 @@
       display: grid;
       place-items: center;
       color: var(--muted);
-      font-size: 12px;
+      font-size: 14px;
     }
 
     .phase.done .dot {
@@ -825,14 +825,14 @@
 
     .phase strong {
       display: block;
-      font-size: 13px;
+      font-size: 15px;
     }
 
     .phase span {
       display: block;
       color: var(--muted);
       line-height: 1.35;
-      font-size: 12px;
+      font-size: 14px;
       margin-top: 2px;
     }
 
@@ -970,7 +970,7 @@
       border-radius: 8px;
       color: var(--red);
       background: rgba(255, 102, 115, .08);
-      font-size: 12px;
+      font-size: 14px;
       font-weight: 700;
       pointer-events: none;
     }
@@ -1015,7 +1015,7 @@
       color: var(--muted);
       display: inline-flex;
       align-items: center;
-      font-size: 12px;
+      font-size: 14px;
     }
 
     .narrative {
@@ -1060,7 +1060,7 @@
 
     .choice span {
       color: var(--muted);
-      font-size: 13px;
+      font-size: 15px;
       line-height: 1.42;
     }
 
@@ -1128,7 +1128,7 @@
       border-radius: 8px;
       padding: 12px;
       color: #EBEBEB;
-      font: 12px/1.56 Consolas, "Liberation Mono", monospace;
+      font: 13px/1.56 Consolas, "Liberation Mono", monospace;
     }
 
     .feed {
@@ -1172,19 +1172,19 @@
       color: var(--cyan);
       font-weight: 800;
       font-variant-numeric: tabular-nums;
-      font-size: 13px;
+      font-size: 15px;
     }
 
     .feed-item strong {
       display: block;
-      font-size: 14px;
+      font-size: 15px;
     }
 
     .feed-item span {
       display: block;
       color: var(--muted);
       line-height: 1.4;
-      font-size: 13px;
+      font-size: 15px;
       margin-top: 2px;
     }
 
@@ -1220,7 +1220,7 @@
 
     .detail-box span {
       color: var(--muted);
-      font-size: 12px;
+      font-size: 14px;
     }
 
     .investigation-grid {
@@ -1244,7 +1244,7 @@
 
     .mini-action span {
       color: var(--muted);
-      font-size: 12px;
+      font-size: 14px;
       line-height: 1.35;
     }
 
@@ -1263,7 +1263,7 @@
       grid-template-columns: 92px minmax(0, 1fr) 44px;
       gap: 8px;
       align-items: center;
-      font-size: 13px;
+      font-size: 15px;
     }
 
     .heat-track {
@@ -1324,13 +1324,13 @@
 
     .brief-card b {
       color: var(--cyan);
-      font-size: 13px;
+      font-size: 15px;
     }
 
     .brief-card p {
       color: var(--muted);
       line-height: 1.43;
-      font-size: 13px;
+      font-size: 15px;
     }
 
     .flow-strip {
@@ -1350,7 +1350,7 @@
       gap: 4px;
       align-content: center;
       text-align: center;
-      font-size: 12px;
+      font-size: 14px;
     }
 
     .flow-step.active {
@@ -1410,12 +1410,12 @@
     }
 
     .status-light strong {
-      font-size: 13px;
+      font-size: 15px;
     }
 
     .status-light span {
       color: var(--muted);
-      font-size: 12px;
+      font-size: 14px;
     }
 
     .showcase-panel {
@@ -1452,7 +1452,7 @@
       align-items: center;
       gap: 7px;
       color: var(--green);
-      font-size: 12px;
+      font-size: 14px;
       font-weight: 700;
     }
 
@@ -1499,7 +1499,7 @@
       border: 1px solid rgba(16, 185, 129, .22);
       background: rgba(5, 9, 16, .58);
       color: #EBEBEB;
-      font: 13px/1.55 Consolas, "Liberation Mono", monospace;
+      font: 15px/1.55 Consolas, "Liberation Mono", monospace;
       white-space: pre-wrap;
     }
 
@@ -1518,7 +1518,7 @@
       color: var(--text);
       cursor: pointer;
       text-align: left;
-      font-size: 12px;
+      font-size: 14px;
       line-height: 1.3;
     }
 
@@ -1541,12 +1541,12 @@
 
     .rec-card strong {
       color: var(--cyan);
-      font-size: 13px;
+      font-size: 15px;
     }
 
     .rec-card p {
       color: var(--muted);
-      font-size: 12px;
+      font-size: 14px;
       line-height: 1.42;
     }
 
@@ -1560,7 +1560,7 @@
       cursor: pointer;
       text-align: left;
       padding: 6px 8px;
-      font-size: 12px;
+      font-size: 14px;
     }
 
     .rec-card.applied {
@@ -1590,7 +1590,7 @@
       display: grid;
       grid-template-columns: 54px minmax(0, 1fr);
       gap: 8px;
-      font-size: 12px;
+      font-size: 14px;
       line-height: 1.35;
       color: var(--muted);
     }
@@ -1615,7 +1615,7 @@
       gap: 8px;
       align-items: center;
       color: var(--muted);
-      font-size: 12px;
+      font-size: 14px;
     }
 
     .confidence-track {
@@ -1698,7 +1698,7 @@
       justify-content: space-between;
       gap: 10px;
       color: var(--muted);
-      font-size: 12px;
+      font-size: 14px;
       pointer-events: none;
     }
 
@@ -1723,7 +1723,7 @@
       padding: 7px 10px;
       border-bottom: 1px solid rgba(148, 163, 184, .18);
       color: var(--muted);
-      font-size: 12px;
+      font-size: 14px;
       min-width: 0;
     }
 
@@ -1752,7 +1752,7 @@
       padding: 11px;
       display: grid;
       gap: 8px;
-      font: 12px/1.5 Consolas, "Liberation Mono", monospace;
+      font: 14px/1.5 Consolas, "Liberation Mono", monospace;
       color: #EBEBEB;
       min-width: 0;
     }
@@ -1792,7 +1792,7 @@
       display: grid;
       gap: 8px;
       color: #EBEBEB;
-      font: 12px/1.45 Consolas, "Liberation Mono", monospace;
+      font: 14px/1.45 Consolas, "Liberation Mono", monospace;
       animation: packetSlide 1.8s var(--curve) infinite;
       min-width: 0;
       overflow-wrap: anywhere;
@@ -1808,7 +1808,7 @@
       align-items: center;
       gap: 6px;
       color: var(--green);
-      font: 700 11px/1 system-ui, sans-serif;
+      font: 700 14px/1 system-ui, sans-serif;
     }
 
     .live-badge::before {
@@ -1833,7 +1833,7 @@
       border-radius: 7px;
       background: rgba(148, 163, 184, .07);
       color: var(--muted);
-      font-size: 12px;
+      font-size: 14px;
       min-width: 0;
     }
 
@@ -1862,7 +1862,7 @@
       background: rgba(148, 163, 184, .07);
       border: 1px solid rgba(148, 163, 184, .14);
       color: var(--muted);
-      font-size: 12px;
+      font-size: 14px;
     }
 
     .toggle-on {
@@ -1885,7 +1885,7 @@
       display: grid;
       gap: 6px;
       color: var(--muted);
-      font-size: 12px;
+      font-size: 14px;
     }
 
     .doc-card b { color: var(--green); }
@@ -1934,7 +1934,7 @@
     .message-card span,
     .evidence-pick span {
       color: var(--muted);
-      font-size: 13px;
+      font-size: 15px;
       line-height: 1.42;
     }
 
@@ -2006,7 +2006,7 @@
       padding: 4px 8px;
       color: var(--cyan);
       background: rgba(16, 185, 129, .08);
-      font-size: 12px;
+      font-size: 14px;
       font-weight: 800;
     }
 
@@ -2146,7 +2146,7 @@
       background: rgba(255, 255, 255, .025);
       padding: 8px 10px;
       color: var(--muted);
-      font-size: 12px;
+      font-size: 14px;
       line-height: 1.4;
     }
 
@@ -2176,7 +2176,7 @@
       background: rgba(16, 185, 129, .07);
       color: var(--muted);
       padding: 6px 9px;
-      font: 12px/1 Consolas, "Liberation Mono", monospace;
+      font: 14px/1 Consolas, "Liberation Mono", monospace;
       cursor: pointer;
     }
 
@@ -2198,7 +2198,7 @@
       width: 100%;
       border-collapse: collapse;
       min-width: 760px;
-      font: 12px/1.45 Consolas, "Liberation Mono", monospace;
+      font: 13px/1.45 Consolas, "Liberation Mono", monospace;
     }
 
     .siem-table th,
@@ -2608,7 +2608,7 @@
       border: 1px solid rgba(16, 185, 129, .22);
       border-radius: 999px;
       padding: 2px 7px;
-      font-size: 11px;
+      font-size: 14px;
     }
 
     .nav-btn.is-hidden-for-role {
@@ -2621,7 +2621,7 @@
       gap: 8px;
       color: var(--green);
       font-weight: 700;
-      font-size: 13px;
+      font-size: 15px;
     }
 
     .session-badge::before {
@@ -2666,7 +2666,7 @@
       border: 1px solid #0f766e;
       color: #0f766e;
       border-radius: 6px;
-      font: 700 12px/1 system-ui, sans-serif;
+      font: 700 14px/1 system-ui, sans-serif;
     }
 
     .incident-command {
@@ -2716,7 +2716,7 @@
       border: 1px solid rgba(16, 185, 129, .2);
       border-radius: 8px;
       padding: 12px;
-      font: 12px/1.55 Consolas, "Liberation Mono", monospace;
+      font: 13px/1.55 Consolas, "Liberation Mono", monospace;
       color: #EBEBEB;
       white-space: pre-wrap;
     }
@@ -2730,7 +2730,7 @@
 
     .terminal-input-row span {
       color: var(--cyan);
-      font: 700 13px/1 Consolas, "Liberation Mono", monospace;
+      font: 700 15px/1 Consolas, "Liberation Mono", monospace;
     }
 
     .terminal-input-row input {
@@ -2740,7 +2740,7 @@
       background: rgba(5, 9, 16, .82);
       color: var(--text);
       padding: 8px 10px;
-      font: 13px/1 Consolas, "Liberation Mono", monospace;
+      font: 14px/1 Consolas, "Liberation Mono", monospace;
     }
 
     .evidence-game-grid {
@@ -2757,7 +2757,7 @@
       background: rgba(5, 9, 16, .5);
       color: var(--muted);
       text-align: left;
-      font: 12px/1.45 Consolas, "Liberation Mono", monospace;
+      font: 13px/1.45 Consolas, "Liberation Mono", monospace;
       cursor: pointer;
     }
 
@@ -2782,7 +2782,7 @@
       gap: 8px;
       align-items: center;
       color: var(--muted);
-      font-size: 13px;
+      font-size: 15px;
     }
 
     .ready-row.done {
@@ -2810,7 +2810,7 @@
       border-radius: 8px;
       padding: 12px;
       color: #EBEBEB;
-      font: 12px/1.55 Consolas, "Liberation Mono", monospace;
+      font: 13px/1.55 Consolas, "Liberation Mono", monospace;
       white-space: pre-wrap;
       overflow: auto;
     }
@@ -2882,7 +2882,7 @@
 
     .inbox-time {
       color: var(--risk-color);
-      font: 700 11px/1.2 "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+      font: 700 14px/1.2 "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
       letter-spacing: .16em;
       text-transform: uppercase;
       font-variant-numeric: tabular-nums;
@@ -2916,7 +2916,7 @@
       padding: 4px 8px;
       color: var(--risk-color);
       background: var(--risk-bg);
-      font: 700 10px/1 "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+      font: 700 12px/1 "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
       letter-spacing: .16em;
       text-transform: uppercase;
       white-space: nowrap;
@@ -2924,7 +2924,7 @@
 
     .inbox-alert .status-badge {
       padding: 4px 8px;
-      font-size: 10px;
+      font-size: 12px;
       border-color: rgba(255, 255, 255, .14);
       color: rgba(235, 235, 235, .72);
       background: rgba(255, 255, 255, .04);
@@ -2956,13 +2956,13 @@
 
     .inbox-meta span {
       color: rgba(235, 235, 235, .56);
-      font-size: 12px;
+      font-size: 14px;
       line-height: 1.35;
     }
 
     .inbox-detail {
       color: rgba(235, 235, 235, .7);
-      font-size: 13px;
+      font-size: 15px;
       line-height: 1.45;
     }
 
@@ -3071,7 +3071,7 @@
       background: rgba(5, 9, 16, .55);
       color: var(--muted);
       cursor: pointer;
-      font-size: 12px;
+      font-size: 14px;
     }
 
     .event-token.selected {
@@ -3086,7 +3086,7 @@
       border-radius: 8px;
       color: var(--muted);
       cursor: pointer;
-      font-size: 12px;
+      font-size: 14px;
     }
 
     .phase-bucket.correct {
@@ -3125,12 +3125,12 @@
 
     .live-chip b {
       color: var(--cyan);
-      font-size: 12px;
+      font-size: 14px;
     }
 
     .live-chip span {
       color: var(--muted);
-      font-size: 12px;
+      font-size: 14px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -3159,12 +3159,12 @@
 
     .tool-step b {
       color: var(--cyan);
-      font-size: 13px;
+      font-size: 15px;
     }
 
     .tool-step p {
       color: var(--muted);
-      font-size: 12px;
+      font-size: 14px;
       line-height: 1.4;
     }
 
@@ -3176,7 +3176,7 @@
       place-items: center;
       border: 1px solid rgba(16, 185, 129, .34);
       color: var(--cyan);
-      font-size: 12px;
+      font-size: 14px;
     }
 
     .killchain-detail strong {
@@ -3200,7 +3200,7 @@
       gap: 28px;
       white-space: nowrap;
       color: var(--muted);
-      font-size: 12px;
+      font-size: 14px;
       animation: ticker 22s linear infinite;
       padding-left: 100%;
     }
@@ -4702,3 +4702,946 @@
 
 
 
+
+    /* ===== Layout: one top row, one incident bar, grouped navigation ===== */
+    .topbar-title {
+      min-width: 0;
+    }
+
+    body.is-logged-in .app {
+      grid-template-columns: 230px minmax(0, 1fr) auto;
+      grid-template-areas:
+        "nav topbar login"
+        "nav command command"
+        "nav dashboard dashboard"
+        "nav report report";
+    }
+
+    body.is-logged-in .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 0;
+      padding: 0;
+    }
+
+    body.is-logged-in .topbar h1 {
+      margin: 0;
+      font-size: clamp(24px, 2.2vw, 32px);
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    body.is-logged-in .subtitle {
+      display: none;
+    }
+
+    body.is-logged-in .login-panel {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 8px 8px 8px 16px;
+    }
+
+    .session-summary {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 2px 10px;
+      font-size: 13px;
+      color: rgba(235, 235, 235, .66);
+    }
+
+    .session-summary b {
+      color: #F5F5F5;
+      font-weight: 600;
+    }
+
+    .session-summary span::before {
+      content: "/";
+      margin-right: 10px;
+      color: rgba(235, 235, 235, .3);
+    }
+
+    /* Navigation groups */
+    body.is-logged-in .app-nav {
+      align-content: start;
+      gap: 18px;
+    }
+
+    body.is-logged-in .app-nav::before {
+      content: none;
+      display: none;
+    }
+
+    .nav-group {
+      display: grid;
+      gap: 6px;
+    }
+
+    .nav-group:not(:has(.nav-btn:not(.is-hidden-for-role))) {
+      display: none;
+    }
+
+    .nav-group-label {
+      padding: 0 2px 2px;
+      color: rgba(16, 185, 129, .85);
+      font: 700 10px/1 "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+    }
+
+    .nav-locked-note {
+      display: none;
+    }
+
+    body.scenario-idle .nav-locked-note {
+      display: block;
+      margin: 0;
+      padding: 0 2px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: rgba(235, 235, 235, .55);
+    }
+
+    body.is-logged-in .nav-btn:disabled {
+      opacity: .38;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Incident bar: status, controls and live telemetry in one block */
+    body.is-logged-in .incident-command .live-strip {
+      grid-column: 1 / -1;
+      margin: 0;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, .06);
+    }
+
+    body.is-logged-in .incident-command .live-chip,
+    body.is-logged-in .incident-command .live-chip:hover {
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+
+    .sim-controls [hidden] {
+      display: none;
+    }
+
+    /* Notifications sit bottom-right so they never cover the top controls */
+    .toast-stack {
+      top: auto;
+      bottom: 18px;
+    }
+
+    @media (max-width: 1180px) {
+      body.is-logged-in .app {
+        grid-template-columns: 210px minmax(0, 1fr) auto;
+      }
+    }
+
+    @media (max-width: 920px) {
+      body.is-logged-in .app {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+          "topbar"
+          "login"
+          "nav"
+          "command"
+          "dashboard"
+          "report";
+      }
+
+      body.is-logged-in .topbar h1 {
+        white-space: normal;
+      }
+
+      body.is-logged-in .login-panel {
+        justify-content: space-between;
+      }
+
+      body.is-logged-in .app-nav {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 18px;
+        min-height: 0;
+        padding: 10px 12px;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: thin;
+      }
+
+      .nav-group {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 6px;
+      }
+
+      body.is-logged-in .nav-btn {
+        width: auto;
+        min-height: 44px;
+        white-space: nowrap;
+      }
+
+      body.scenario-idle .nav-locked-note {
+        flex: none;
+        white-space: nowrap;
+      }
+    }
+
+    body.scenario-idle .incident-command,
+    body.scenario-idle #restart {
+      display: none;
+    }
+
+    /* Side-column metrics read as label / value rows instead of a cramped 2x grid */
+    body.is-logged-in .left .metrics {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+
+    body.is-logged-in .left .metrics .metric,
+    body.is-logged-in .left .metrics .metric:hover {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: baseline;
+      gap: 6px 12px;
+      padding: 10px 0;
+      border: 0;
+      border-bottom: 1px solid rgba(255, 255, 255, .06);
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+    }
+
+    body.is-logged-in .left .metrics .metric:last-child {
+      border-bottom: 0;
+    }
+
+    body.is-logged-in .left .metrics .metric strong {
+      font-size: 15px;
+      text-align: right;
+      max-width: 60%;
+      white-space: normal;
+      word-break: normal;
+      overflow-wrap: normal;
+    }
+
+    body.is-logged-in .left .metrics .metric > .small {
+      min-width: 0;
+    }
+
+    body.is-logged-in .left .metrics .metric .bar {
+      grid-column: 1 / -1;
+      margin: 0;
+    }
+
+    /* Phase list sits under the current objective on the Dashboard */
+    body.is-logged-in .phase-panel .phase-list {
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    }
+
+    /* Workspace uses the full browser width with a slim gutter */
+    body.is-logged-in .app {
+      box-sizing: border-box;
+      width: 100%;
+      max-width: none;
+      margin: 0;
+      padding: 12px 16px 20px;
+      gap: 12px 14px;
+    }
+
+    body.is-logged-in .app-nav {
+      top: 12px;
+      min-height: calc(100vh - 24px);
+    }
+
+    @media (max-width: 920px) {
+      body.is-logged-in .app {
+        padding: 10px 10px 16px;
+      }
+
+      body.is-logged-in .app-nav {
+        top: 8px;
+        min-height: 0;
+      }
+    }
+
+    /* ===== Spacing scale: 4 / 8 / 12 / 16 / 20 ===== */
+    /* Main panels */
+    /* :where() keeps display at zero specificity so role-visibility rules still hide panels */
+    :where(body.is-logged-in .dashboard .panel:not(.map-panel)) {
+      display: grid;
+      align-content: start;
+      gap: 16px;
+    }
+
+    body.is-logged-in .dashboard .panel:not(.map-panel) {
+      padding: 20px;
+    }
+
+    body.is-logged-in .incident-command {
+      gap: 12px 20px;
+      padding: 16px 20px;
+    }
+
+    /* Cards inside panels */
+    body.is-logged-in .dashboard :is(.workspace-card, .card:not(.panel), .feed-item, .detail-box, .brief-card,
+      .report-preview, .scenario-card, .hypothesis-card, .asset-state-card, .message-card, .request-card,
+      .doc-card, .choice, .evidence-pick, .tradeoff-card, .command-card, .rec-card, .ai-answer,
+      .confidence-panel, .outcome) {
+      gap: 12px;
+      padding: 16px;
+    }
+
+    body.is-logged-in .dashboard .inbox-alert {
+      padding: 16px 16px 16px 20px;
+    }
+
+    /* Rows inside cards */
+    body.is-logged-in .dashboard :is(.tool-step, .status-light, .log-row, .service-row, .task-row) {
+      padding: 10px 12px;
+    }
+
+    /* Space between panels, columns and card grids */
+    body.is-logged-in :is(.dashboard, .left, .center, .right, .workspace-grid, .scenario-grid,
+      .comms-grid, .report-builder-grid, .evidence-game-grid, .hypothesis-grid, .asset-grid,
+      .service-health-grid, .ai-grid, .ai-live-grid, .lab-grid, .killgame-grid, .role-grid, .command-grid,
+      .tradeoff-grid, .recommendations, .detail-grid) {
+      gap: 16px;
+    }
+
+    /* Role-only sections keep their own visibility rules, so they are excluded here */
+    body.is-logged-in .page-section.active:not(.analyst-only, .commander-only, .appsec-only, .legal-only) {
+      display: grid;
+    }
+
+    body.is-logged-in .page-section.active {
+      align-content: start;
+      gap: 16px;
+    }
+
+    body.is-logged-in .page-section > * {
+      margin-top: 0;
+      margin-bottom: 0;
+    }
+
+    /* Button rows and lists */
+    body.is-logged-in :is(.actions, .objective-actions, .pill-row, .view-buttons, .prompt-row, .query-examples,
+      .scenario-controls, .sim-controls, .tool-chain, .readiness-list, .task-list, .phase-list,
+      .recent-actions, .ai-stream, .inbox-list, .feed-list) {
+      gap: 8px;
+    }
+
+    /* Headings: no stray margins, a short description sits 4px under its heading */
+    body.is-logged-in .dashboard :is(h2, h3) {
+      margin: 0;
+    }
+
+    body.is-logged-in .dashboard .panel > :is(h2, h3) + p.small,
+    body.is-logged-in .dashboard .panel > div > :is(h2, h3) + p.small {
+      margin: -12px 0 0;
+    }
+
+    body.is-logged-in .dashboard .panel > div > :is(h2, h3) + p.small {
+      margin-top: 4px;
+    }
+
+    body.is-logged-in .dashboard .panel > p,
+    body.is-logged-in .dashboard .workspace-card > p {
+      margin: 0;
+    }
+
+    /* Containment actions have no step number: stack name over description */
+    body.is-logged-in #containmentActionGrid .tool-step {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 4px;
+      text-align: left;
+    }
+
+    body.is-logged-in #containmentActionGrid .tool-step p {
+      margin: 0;
+    }
+
+    /* Overlays on canvas panels line up with the 20px panel padding */
+    body.is-logged-in .map-panel .map-label {
+      left: 20px;
+      top: 20px;
+    }
+
+    body.is-logged-in .map-panel .attack-badge {
+      right: 20px;
+      top: 20px;
+    }
+
+    body.is-logged-in .incident-command .live-strip {
+      grid-area: auto;
+      grid-column: 1 / -1;
+      order: 10;
+    }
+
+    body.is-logged-in .incident-command .live-chip span {
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+    }
+
+    @media (max-width: 640px) {
+      body.is-logged-in .incident-command .live-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      body.is-logged-in .sim-controls {
+        justify-content: flex-start;
+      }
+    }
+
+    /* ===== Full-width header + slide-out sidebar ===== */
+    :root {
+      --header-h: 60px;
+      --sidebar-w: 260px;
+    }
+
+    .nav-toggle,
+    .nav-backdrop {
+      display: none;
+    }
+
+    /* Role picker screen: the wrapper is invisible to the layout */
+    body:not(.is-logged-in) .app-header {
+      display: contents;
+    }
+
+    body.is-logged-in .app {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        "header"
+        "command"
+        "dashboard"
+        "report";
+      padding-top: 0;
+    }
+
+    body.is-logged-in .app-header {
+      grid-area: header;
+      position: sticky;
+      top: 0;
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: var(--header-h);
+      margin: 0 -16px;
+      padding: 0 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, .08);
+      border-radius: 0;
+      background: rgba(5, 5, 5, .92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    body.is-logged-in .topbar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    body.is-logged-in .topbar h1 {
+      font-size: clamp(20px, 1.8vw, 26px);
+    }
+
+    /* Menu button */
+    body.is-logged-in .nav-toggle {
+      display: inline-grid;
+      flex: none;
+      place-content: center;
+      gap: 4px;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: 0;
+      background: rgba(255, 255, 255, .04);
+      cursor: pointer;
+    }
+
+    body.is-logged-in .nav-toggle span {
+      display: block;
+      width: 18px;
+      height: 2px;
+      background: #EBEBEB;
+      transition: transform .2s ease, opacity .2s ease;
+    }
+
+    body.is-logged-in .nav-toggle:hover {
+      border-color: rgba(16, 185, 129, .5);
+    }
+
+    body.is-logged-in .nav-toggle:focus-visible {
+      outline: 2px solid #10B981;
+      outline-offset: 2px;
+    }
+
+    body.nav-open .nav-toggle span:nth-child(1) {
+      transform: translateY(6px) rotate(45deg);
+    }
+
+    body.nav-open .nav-toggle span:nth-child(2) {
+      opacity: 0;
+    }
+
+    body.nav-open .nav-toggle span:nth-child(3) {
+      transform: translateY(-6px) rotate(-45deg);
+    }
+
+    /* Session details and a smaller Switch role button, flat inside the header */
+    body.is-logged-in .app-header .login-panel,
+    body.is-logged-in .app-header .login-panel:hover {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+    }
+
+    body.is-logged-in #switchRoleBtn {
+      flex: none;
+      min-height: 32px;
+      padding: 6px 12px;
+      font-size: 13px;
+    }
+
+    /* Sidebar: hidden off-screen, slides in under the header */
+    body.is-logged-in .app-nav {
+      position: fixed;
+      top: var(--header-h);
+      bottom: 0;
+      left: 0;
+      z-index: 75;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-content: start;
+      gap: 18px;
+      width: var(--sidebar-w);
+      min-height: 0;
+      margin: 0;
+      padding: 16px;
+      overflow-x: hidden;
+      overflow-y: auto;
+      border: 0;
+      border-right: 1px solid rgba(255, 255, 255, .08);
+      border-radius: 0;
+      background: rgba(5, 5, 5, .96);
+      box-shadow: 16px 0 48px rgba(0, 0, 0, .45);
+      transform: translateX(-100%);
+      visibility: hidden;
+      transition: transform .22s ease, visibility 0s linear .22s;
+    }
+
+    body.nav-open .app-nav {
+      transform: none;
+      visibility: visible;
+      transition: transform .22s ease;
+    }
+
+    body.is-logged-in .nav-group {
+      display: grid;
+      align-items: stretch;
+      gap: 6px;
+    }
+
+    body.is-logged-in .nav-btn {
+      width: 100%;
+      white-space: normal;
+    }
+
+    body.scenario-idle .nav-locked-note {
+      white-space: normal;
+    }
+
+    /* Tapping anywhere outside the sidebar closes it */
+    body.nav-open .nav-backdrop {
+      position: fixed;
+      inset: var(--header-h) 0 0 0;
+      z-index: 70;
+      display: block;
+      background: rgba(0, 0, 0, .5);
+    }
+
+    @media (max-width: 920px) {
+      body.is-logged-in .app {
+        grid-template-areas:
+          "header"
+          "command"
+          "dashboard"
+          "report";
+        padding-top: 0;
+      }
+
+      body.is-logged-in .app-header {
+        margin: 0 -10px;
+        padding: 0 10px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      :root {
+        --header-h: 56px;
+      }
+
+      body.is-logged-in .topbar {
+        gap: 10px;
+      }
+
+      body.is-logged-in .topbar h1 {
+        font-size: 17px;
+        white-space: nowrap;
+      }
+
+      body.is-logged-in .app-header .session-summary {
+        display: none;
+      }
+
+      body.is-logged-in .app-header .login-panel {
+        gap: 8px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      body.is-logged-in .app-nav,
+      body.is-logged-in .nav-toggle span {
+        transition: none;
+      }
+    }
+
+    /* Square corners throughout the header and sidebar */
+    body.is-logged-in .app-nav .nav-btn,
+    body.is-logged-in .app-header .btn,
+    body.is-logged-in #switchRoleBtn {
+      border-radius: 0;
+    }
+
+    /* Sidebar covers the full screen height, above the header */
+    :root {
+      --sidebar-w: 300px;
+    }
+
+    body.is-logged-in .app-nav {
+      top: 0;
+      z-index: 95;
+      align-self: stretch;
+      width: min(var(--sidebar-w), 86vw);
+      padding: 0 16px 20px;
+    }
+
+    body.nav-open .nav-backdrop {
+      inset: 0;
+      z-index: 90;
+    }
+
+    .nav-head {
+      display: none;
+    }
+
+    body.is-logged-in .nav-head {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: var(--header-h);
+      margin: 0 -16px;
+      padding: 0 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, .08);
+      background: rgba(5, 5, 5, .98);
+    }
+
+    .nav-head-title {
+      color: rgba(235, 235, 235, .7);
+      font: 700 11px/1 "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+    }
+
+    .nav-close {
+      position: relative;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: 0;
+      background: rgba(255, 255, 255, .04);
+      cursor: pointer;
+    }
+
+    .nav-close span {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 18px;
+      height: 2px;
+      margin: -1px 0 0 -9px;
+      background: #EBEBEB;
+      transform: rotate(45deg);
+    }
+
+    .nav-close span + span {
+      transform: rotate(-45deg);
+    }
+
+    .nav-close:hover {
+      border-color: rgba(16, 185, 129, .5);
+    }
+
+    .nav-close:focus-visible {
+      outline: 2px solid #10B981;
+      outline-offset: 2px;
+    }
+
+    /* Taller header (the sidebar's top row follows the same height) */
+    :root {
+      --header-h: 72px;
+    }
+
+    @media (max-width: 640px) {
+      :root {
+        --header-h: 64px;
+      }
+    }
+
+    /* Menu buttons use the same 8px corners as the app's other buttons */
+    body.is-logged-in .nav-toggle,
+    .nav-close {
+      border-radius: 8px;
+    }
+
+    body.is-logged-in .topbar {
+      gap: 20px;
+    }
+
+    @media (max-width: 640px) {
+      body.is-logged-in .topbar {
+        gap: 14px;
+      }
+    }
+
+    body.is-logged-in #switchRoleBtn {
+      border-radius: 8px;
+    }
+
+    /* ===== Content area: larger headings, compact buttons (header and sidebar untouched) ===== */
+    body.is-logged-in :is(.dashboard, .drawer, .report) h2 {
+      font-size: 22px;
+      line-height: 1.15;
+    }
+
+    body.is-logged-in :is(.dashboard, .drawer, .report) h3 {
+      font-size: 17px;
+      line-height: 1.2;
+    }
+
+    body.is-logged-in :is(.dashboard, .incident-command, .drawer, .report) .btn {
+      min-height: 34px;
+      padding: 6px 12px;
+      font-size: 14px;
+      line-height: 1.2;
+    }
+
+    body.is-logged-in :is(.dashboard, .incident-command, .drawer, .report) select {
+      min-height: 34px;
+      padding: 6px 10px;
+      font-size: 14px;
+    }
+
+    body.is-logged-in .dashboard .prompt-btn {
+      min-height: 0;
+      padding: 8px 12px;
+      font-size: 14px;
+    }
+
+    body.is-logged-in .dashboard .tab {
+      min-height: 30px;
+      padding: 5px 10px;
+    }
+
+    body.is-logged-in :is(.dashboard, .incident-command) :is(.actions, .objective-actions, .sim-controls) {
+      gap: 8px;
+    }
+
+    /* Side metrics: label above value, so larger text never collides */
+    body.is-logged-in .left .metrics .metric,
+    body.is-logged-in .left .metrics .metric:hover {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 4px;
+    }
+
+    body.is-logged-in .left .metrics .metric strong {
+      max-width: none;
+      text-align: left;
+    }
+
+    body.is-logged-in .dashboard .left .metrics .metric {
+      padding: 10px 0;
+    }
+
+    /* Dialog box (welcome briefing, handoffs, event details) */
+    body.is-logged-in .drawer-card {
+      display: grid;
+      align-content: start;
+      gap: 16px;
+      padding: 24px;
+    }
+
+    body.is-logged-in .drawer-head {
+      align-items: center;
+      gap: 16px;
+      margin: 0;
+      padding: 0 0 16px;
+    }
+
+    body.is-logged-in .drawer-head h2 {
+      margin: 0;
+    }
+
+    body.is-logged-in .drawer-card > :not(.drawer-head) {
+      margin: 0;
+    }
+
+    body.is-logged-in .drawer-card .report-section {
+      gap: 4px;
+      padding-left: 12px;
+    }
+
+    body.is-logged-in .drawer-card > .btn,
+    body.is-logged-in .drawer-card .actions {
+      justify-self: start;
+      margin-top: 4px;
+    }
+
+    @media (max-width: 640px) {
+      body.is-logged-in .drawer-card {
+        padding: 18px;
+      }
+    }
+
+    /* ===== Scenario cards: plain status line, label/value facts, actions on their own footer ===== */
+    body.is-logged-in .scenario-card,
+    body.is-logged-in .scenario-card.reference,
+    body.is-logged-in .scenario-card.difficulty-card {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 20px 20px 24px;
+      box-shadow: none;
+    }
+
+    body.is-logged-in .scenario-card.difficulty-card {
+      border-color: rgba(255, 255, 255, .08);
+      background: rgba(255, 255, 255, .02);
+    }
+
+    .scenario-intro {
+      display: grid;
+      gap: 6px;
+    }
+
+    .scenario-intro .small {
+      margin: 0;
+    }
+
+    .scenario-status {
+      margin: 0;
+      color: rgba(235, 235, 235, .55);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .scenario-card.reference .scenario-status {
+      color: #10B981;
+    }
+
+    .scenario-facts {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px 20px;
+      margin: 0;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, .07);
+    }
+
+    .scenario-facts > div {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .scenario-facts .scenario-facts-wide {
+      grid-column: 1 / -1;
+    }
+
+    .scenario-facts dt {
+      color: rgba(235, 235, 235, .5);
+      font-size: 13px;
+    }
+
+    .scenario-facts dd {
+      margin: 0;
+      color: #EBEBEB;
+      font-size: 15px;
+      line-height: 1.4;
+    }
+
+    body.is-logged-in .scenario-card > .scenario-actions {
+      margin-top: auto;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, .07);
+    }
+
+    @media (max-width: 640px) {
+      .scenario-facts {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .scenario-facts > div {
+      align-content: start;
+    }
+
+    body.is-logged-in .scenario-card.difficulty-card {
+      grid-column: 1 / -1;
+      padding-bottom: 20px;
+    }
+
+    .difficulty-card .scenario-facts {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    @media (max-width: 920px) {
+      .difficulty-card .scenario-facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    /* Scenario labels in the page's green, a bit larger */
+    body.is-logged-in .scenario-card .scenario-status {
+      color: #10B981;
+      font-size: 15px;
+      font-weight: 600;
+    }

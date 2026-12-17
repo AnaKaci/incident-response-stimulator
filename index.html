@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -15,65 +15,65 @@
   </div>
   <div class="ambient-blob" aria-hidden="true"></div>
   <div class="app">
-    <header class="topbar">
-      <div>
-        <span class="platform-eyebrow"><span class="platform-pulse"></span> Professional response training platform</span>
-        <h1><span class="title-kicker">Incident Response</span> <span class="title-main">Simulator</span></h1>
-        <p class="subtitle">Practice coordinated cybersecurity response across SOC, command, application security, and compliance in a realistic training workspace.</p>
-        <div class="platform-trust-row" aria-label="Simulator capabilities">
-          <article class="spotlight-card">
-            <span class="spotlight-icon">IR</span>
-            <strong>Multi-role operations</strong>
-            <small>SOC, command, AppSec, and legal workflows.</small>
-          </article>
-          <article class="spotlight-card">
-            <span class="spotlight-icon">EV</span>
-            <strong>Evidence-driven workflow</strong>
-            <small>Decisions stay tied to preserved signals.</small>
-          </article>
-          <article class="spotlight-card">
-            <span class="spotlight-icon">DC</span>
-            <strong>Decision consequences</strong>
-            <small>Every action changes risk and impact.</small>
-          </article>
+    <div class="app-header">
+      <header class="topbar">
+        <button class="nav-toggle" id="navToggle" type="button" aria-controls="appNav" aria-expanded="false" aria-label="Open menu">
+          <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+        </button>
+        <div class="topbar-title">
+          <h1><span class="title-kicker">Incident Response</span> <span class="title-main">Simulator</span></h1>
+          <p class="subtitle">Practice coordinated cybersecurity response across SOC, command, application security, and compliance in a realistic training workspace.</p>
         </div>
+      </header>
+
+      <section class="panel login-panel" id="loginPanel"></section>
+    </div>
+
+    <nav class="app-nav" id="appNav" aria-label="Simulator views">
+      <div class="nav-head">
+        <span class="nav-head-title">Menu</span>
+        <button class="nav-close" id="navClose" type="button" aria-label="Close menu">
+          <span aria-hidden="true"></span><span aria-hidden="true"></span>
+        </button>
       </div>
-      <button class="btn ghost" id="restart" type="button">Restart current scenario</button>
-    </header>
-
-    <section class="panel login-panel" id="loginPanel"></section>
-
-    <nav class="app-nav" aria-label="Simulator views">
-      <button class="nav-btn" type="button" data-page="scenarios" id="scenarioNavBtn">Scenarios</button>
-      <button class="nav-btn active" type="button" data-page="warroom" id="warRoomNavBtn">Dashboard</button>
-      <button class="nav-btn" type="button" data-page="wafalert" id="wafAlertNavBtn">WAF Alert</button>
-      <button class="nav-btn" type="button" data-page="inbox" id="inboxNavBtn">SOC Inbox</button>
-      <button class="nav-btn" type="button" data-page="siem" id="siemNavBtn">SIEM</button>
-      <button class="nav-btn" type="button" data-page="hypotheses" id="hypothesesNavBtn">Hypotheses</button>
-      <button class="nav-btn" type="button" data-page="assets" id="assetsNavBtn">Assets</button>
-      <button class="nav-btn" type="button" data-page="killlab">Kill Chain Lab</button>
-      <button class="nav-btn" type="button" data-page="appsec">AppSec</button>
-      <button class="nav-btn" type="button" data-page="legal">Legal</button>
-      <button class="nav-btn" type="button" data-page="approvals">Approvals</button>
-      <button class="nav-btn" type="button" data-page="ai">AI Copilot</button>
-      <button class="nav-btn" type="button" data-page="comms">Comms</button>
-      <button class="nav-btn" type="button" data-page="evidence">Evidence Center</button>
-      <button class="nav-btn" type="button" data-page="reportbuilder" id="reportBuilderNavBtn">Report Builder</button>
+      <div class="nav-group" role="group" aria-labelledby="nav-group-exercise">
+        <span class="nav-group-label" id="nav-group-exercise">Exercise</span>
+        <button class="nav-btn" type="button" data-page="scenarios" id="scenarioNavBtn">Scenarios</button>
+        <button class="nav-btn active" type="button" data-page="warroom" id="warRoomNavBtn">Dashboard</button>
+      </div>
+      <div class="nav-group" role="group" aria-labelledby="nav-group-investigate">
+        <span class="nav-group-label" id="nav-group-investigate">Investigate</span>
+        <button class="nav-btn" type="button" data-page="wafalert" id="wafAlertNavBtn">WAF Alert</button>
+        <button class="nav-btn" type="button" data-page="inbox" id="inboxNavBtn">SOC Inbox</button>
+        <button class="nav-btn" type="button" data-page="siem" id="siemNavBtn">SIEM</button>
+        <button class="nav-btn" type="button" data-page="evidence">Evidence Center</button>
+        <button class="nav-btn" type="button" data-page="hypotheses" id="hypothesesNavBtn">Hypotheses</button>
+        <button class="nav-btn" type="button" data-page="killlab">Kill Chain Lab</button>
+      </div>
+      <div class="nav-group" role="group" aria-labelledby="nav-group-respond">
+        <span class="nav-group-label" id="nav-group-respond">Respond</span>
+        <button class="nav-btn" type="button" data-page="assets" id="assetsNavBtn">Assets</button>
+        <button class="nav-btn" type="button" data-page="appsec">AppSec</button>
+        <button class="nav-btn" type="button" data-page="legal">Legal</button>
+        <button class="nav-btn" type="button" data-page="approvals">Approvals</button>
+        <button class="nav-btn" type="button" data-page="comms">Comms</button>
+        <button class="nav-btn" type="button" data-page="ai">AI Copilot</button>
+      </div>
+      <div class="nav-group" role="group" aria-labelledby="nav-group-close-out">
+        <span class="nav-group-label" id="nav-group-close-out">Close out</span>
+        <button class="nav-btn" type="button" data-page="reportbuilder" id="reportBuilderNavBtn">Report Builder</button>
+      </div>
+      <p class="nav-locked-note">Start a scenario to open the other pages.</p>
     </nav>
+    <div class="nav-backdrop" id="navBackdrop" aria-hidden="true"></div>
 
-    <section class="live-strip" aria-label="Real-time incident telemetry">
-      <div class="live-chip"><b id="livePacketLabel">Packet stream</b><span id="livePacket">waiting for signal</span></div>
-      <div class="live-chip"><b id="liveSiemLabel">SIEM correlation</b><span id="liveSiem">building timeline</span></div>
-      <div class="live-chip"><b id="liveDbLabel">DB audit</b><span id="liveDb">watching queries</span></div>
-      <div class="live-chip"><b id="liveResponderLabel">Responder action</b><span id="liveResponder">triage active</span></div>
-    </section>
-
-    <section class="incident-command">
+    <section class="incident-command" aria-label="Active incident">
       <div><span class="red-dot"></span><strong>INCIDENT ACTIVE</strong><p class="small">Possible Web Exploitation on customer-portal-prod. Status: UNCONFIRMED until evidence is collected.</p></div>
       <div><span class="small">Elapsed</span><div class="incident-clock" id="incidentTimer">00:00</div></div>
       <div><span class="small">Attacker stage</span><div class="attacker-stage" id="attackerStage">RECON</div></div>
       <div class="sim-controls" aria-label="Simulation controls">
         <button class="btn ghost" id="pauseSimulationBtn" type="button">Pause simulation</button>
+        <button class="btn ghost" id="restart" type="button">Restart current scenario</button>
         <button class="btn ghost" id="saveExerciseBtn" type="button">Save exercise</button>
         <button class="btn ghost" id="resumeExerciseBtn" type="button">Resume saved</button>
         <select id="demoSpeedSelect" aria-label="Demo speed">
@@ -81,6 +81,12 @@
           <option value="1" selected>Demo speed 1x</option>
           <option value="2">Demo speed 2x</option>
         </select>
+      </div>
+      <div class="live-strip" aria-label="Real-time incident telemetry">
+        <div class="live-chip"><b id="livePacketLabel">Packet stream</b><span id="livePacket">waiting for signal</span></div>
+        <div class="live-chip"><b id="liveSiemLabel">SIEM correlation</b><span id="liveSiem">building timeline</span></div>
+        <div class="live-chip"><b id="liveDbLabel">DB audit</b><span id="liveDb">watching queries</span></div>
+        <div class="live-chip"><b id="liveResponderLabel">Responder action</b><span id="liveResponder">triage active</span></div>
       </div>
     </section>
 
@@ -98,10 +104,6 @@
         <div data-role-partial="appsecEngineer:leftMetrics"></div>
         <div data-role-partial="legalCompliance:leftMetrics"></div>
 
-        <div class="panel card">
-          <h2 id="phasePanelTitle">Incident Phases</h2>
-          <div class="phase-list" id="phases"></div>
-        </div>
       </aside>
 
       <main class="center">
@@ -144,6 +146,10 @@
             <p class="small" id="objectiveText"></p>
           </div>
           <div class="objective-actions" id="objectiveActions"></div>
+        </section>
+        <section class="panel card phase-panel">
+          <h2 id="phasePanelTitle">Incident Phases</h2>
+          <div class="phase-list" id="phases"></div>
         </section>
         </div>
 
@@ -277,7 +283,7 @@
             <div class="tool-chain" id="toolChain"></div>
           </div>
         </section>
-        <section class="panel simulation-card" style="margin-top:14px;">
+        <section class="panel simulation-card">
           <h2>Kill Chain Mini-Game</h2>
           <p class="small">Select an event, then click the matching phase bucket. Correct mapping improves attack-path confidence.</p>
           <div class="killgame-grid">

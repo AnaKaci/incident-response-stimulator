@@ -811,34 +811,38 @@
       els.scenarioCatalog.innerHTML = scenarioCatalog.map(scenario => {
         const active = state.scenarioId === scenario.id && state.scenarioStarted;
         const rolesText = (scenario.availableRoles || []).join(", ");
-        return `<article class="scenario-card ${active ? "active" : ""} ${scenario.referenceImplementation ? "reference" : ""}">
-          <div>
-            <span class="status-badge ${scenario.referenceImplementation ? "confirmed" : "possible"}">${scenario.referenceImplementation ? "Reference implementation" : "Scenario seed"}</span>
+        return `<article class="scenario-card ${active ? "active" : ""} ${scenario.referenceImplementation ? "reference" : "draft"}">
+          <div class="scenario-intro">
+            <p class="scenario-status">${scenario.referenceImplementation ? "Reference implementation" : "Scenario seed"}</p>
             <h3>${escapeHtml(scenario.title)}</h3>
             <p class="small">${escapeHtml(scenario.description)}</p>
           </div>
-          <div class="scenario-meta">
-            <span class="meta-chip"><b>Category</b><br>${escapeHtml(scenario.category)}</span>
-            <span class="meta-chip"><b>Difficulty</b><br>${escapeHtml(scenario.difficulty)}</span>
-            <span class="meta-chip"><b>Complexity</b><br>${escapeHtml(scenario.complexity || "guided exercise")}</span>
-            <span class="meta-chip"><b>Environment</b><br>${escapeHtml(scenario.environment)}</span>
-          </div>
-          <span class="small"><strong>Roles:</strong> ${escapeHtml(rolesText)}</span>
-          <div class="actions">
-            <button class="btn primary" type="button" data-start-scenario="${escapeHtml(scenario.id)}">${active ? "Restart Exercise" : "Start Exercise"}</button>
+          <dl class="scenario-facts">
+            <div><dt>Category</dt><dd>${escapeHtml(scenario.category)}</dd></div>
+            <div><dt>Difficulty</dt><dd>${escapeHtml(scenario.difficulty)}</dd></div>
+            <div><dt>Complexity</dt><dd>${escapeHtml(scenario.complexity || "guided exercise")}</dd></div>
+            <div><dt>Environment</dt><dd>${escapeHtml(scenario.environment)}</dd></div>
+            <div class="scenario-facts-wide"><dt>Roles</dt><dd>${escapeHtml(rolesText)}</dd></div>
+          </dl>
+          <div class="actions scenario-actions">
+            ${scenario.referenceImplementation
+              ? `<button class="btn primary" type="button" data-start-scenario="${escapeHtml(scenario.id)}">${active ? "Restart Exercise" : "Start Exercise"}</button>`
+              : `<button class="btn primary" type="button" disabled>Not playable yet</button>`}
             <button class="btn" type="button" data-preview-scenario="${escapeHtml(scenario.id)}">Preview briefing</button>
           </div>
         </article>`;
       }).join("");
-      els.scenarioCatalog.insertAdjacentHTML("afterbegin", `<div class="scenario-card active">
-        <h3>Difficulty behavior: ${escapeHtml(state.difficulty)}</h3>
+      els.scenarioCatalog.insertAdjacentHTML("afterbegin", `<div class="scenario-card difficulty-card">
+        <div class="scenario-intro">
+          <h3>Difficulty behavior: ${escapeHtml(state.difficulty)}</h3>
         <p class="small">${state.difficulty === "Beginner" ? "Direct hints, fewer false positives, and more complete logs." : state.difficulty === "Intermediate" ? "Contextual hints and moderate noise across WAF, IAM, DB, and support sources." : state.difficulty === "Advanced" ? "Minimal hints, incomplete logs, more competing alerts, and faster attacker pressure." : "No direct hints, misleading indicators, log gaps, clock skew, and anti-forensics."}</p>
-        <div class="scenario-meta">
-          <span class="meta-chip"><b>Hints</b><br>${escapeHtml(mode.hints || "contextual")}</span>
-          <span class="meta-chip"><b>False positives</b><br>${Math.round((mode.falsePositiveRate || 0) * 100)}%</span>
-          <span class="meta-chip"><b>Log completeness</b><br>${Math.round((mode.logCompleteness || 0) * 100)}%</span>
-          <span class="meta-chip"><b>Attacker pressure</b><br>${mode.attackerPressure || 1}x</span>
         </div>
+        <dl class="scenario-facts">
+          <div><dt>Hints</dt><dd>${escapeHtml(mode.hints || "contextual")}</dd></div>
+          <div><dt>False positives</dt><dd>${Math.round((mode.falsePositiveRate || 0) * 100)}%</dd></div>
+          <div><dt>Log completeness</dt><dd>${Math.round((mode.logCompleteness || 0) * 100)}%</dd></div>
+          <div><dt>Attacker pressure</dt><dd>${mode.attackerPressure || 1}x</dd></div>
+        </dl>
       </div>`);
       els.scenarioCatalog.querySelectorAll("[data-start-scenario]").forEach(button => {
         button.addEventListener("click", () => startScenario(button.dataset.startScenario));
@@ -851,6 +855,10 @@
     function startScenario(id) {
       const scenario = scenarioCatalog.find(item => item.id === id) || scenarioCatalog[0];
       if (!scenario) return;
+      if (!scenario.referenceImplementation) {
+        toast("Scenario seed", "This scenario is still a seed and can't be started yet.", "bad");
+        return;
+      }
       state.scenarioId = scenario.id;
       state.scenarioTitle = scenario.title;
       state.difficulty = els.scenarioDifficulty ? els.scenarioDifficulty.value : (scenario.difficulty || "Intermediate");
@@ -1172,10 +1180,18 @@
       };
       try {
         window.localStorage.setItem(EXERCISE_SAVE_KEY, JSON.stringify(payload));
+        updateResumeButton();
         if (showToast) toast("Exercise saved", "Scenario, evidence, hypotheses, tasks, and runtime state saved locally.");
       } catch (error) {
         toast("Save failed", "Browser storage is unavailable for this session.", "bad");
       }
+    }
+
+    function updateResumeButton() {
+      if (!els.resumeExerciseBtn) return;
+      let hasSave = false;
+      try { hasSave = Boolean(window.localStorage.getItem(EXERCISE_SAVE_KEY)); } catch (error) { hasSave = false; }
+      els.resumeExerciseBtn.hidden = !hasSave;
     }
 
     function resumeExerciseState() {
@@ -1481,7 +1497,7 @@
       const stageIndex = attackerStages.indexOf(workflowStage);
       if (stageIndex > state.stageIndex) {
         state.stageIndex = stageIndex;
-        toast("INCIDENT ESCALATION", `Incident stage changed to ${workflowStage}.`, workflowStage === "DATA ACCESS" ? "bad" : "good");
+        if (state.loggedIn && state.scenarioStarted) toast("INCIDENT ESCALATION", `Incident stage changed to ${workflowStage}.`, workflowStage === "DATA ACCESS" ? "bad" : "good");
       }
       els.attackerStage.textContent = workflowStage;
       const detected = state.detectedTime !== null;
@@ -2489,6 +2505,14 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
           }));
         }
         if (els.notificationDecision) els.notificationDecision.innerHTML = `<div class="ready-row"><span>?</span><span>Notification decision pending evidence-backed facts.</span></div>`;
+        if (els.complianceMetrics) {
+          els.complianceMetrics.innerHTML = [
+            ["Breach status", "UNDER ASSESSMENT"],
+            ["Personal data", "UNKNOWN"],
+            ["Records accessed", "UNCONFIRMED"],
+            ["Reg deadline", "NOT STARTED"]
+          ].map(item => `<div class="card metric"><span class="small">${item[0]}</span><strong>${item[1]}</strong></div>`).join("");
+        }
         return;
       }
       const selectedClasses = Object.keys(state.legalDataClasses).filter(key => state.legalDataClasses[key]);
@@ -3434,12 +3458,6 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       if (!state.loggedIn) {
         const selectedAccount = state.selectedLoginRole ? demoAccounts[state.selectedLoginRole] : null;
         const selectedDetails = selectedAccount ? roleLandingDetails(selectedAccount.role) : null;
-        const landingMetrics = [
-          ["Risk", state.risk, "%", "Active"],
-          ["Evidence", state.evidence, "%", "Building"],
-          ["Roles", Object.keys(demoAccounts).length, "", "Ready"],
-          ["Signals", phases[0].feed.length, "", "Live"]
-        ];
         els.loginPanel.className = "panel login-panel";
         document.body.classList.remove("is-logged-in");
         document.body.classList.remove("is-commander");
@@ -3454,14 +3472,6 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
               const details = roleLandingDetails(account.role);
               return `<button class="demo-account ${selectedAccount?.username === account.username ? "selected" : ""}" type="button" data-demo-user="${account.username}" aria-label="Enter ${details.title} workspace"><span class="role-icon">${details.icon}</span><b>${details.title}</b><span class="role-focus">${details.focus}</span><span class="role-arrow">→</span></button>`;
             }).join("")}</div>
-            <div class="landing-matrix" id="landingMatrix" aria-label="Live simulator readiness matrix">
-              <div class="matrix-row matrix-head"><span>Metric</span><span>Value</span><span>Status</span></div>
-              ${landingMetrics.map(metric => `<div class="matrix-row">
-                <span>${metric[0]}</span>
-                <strong><span class="count-up" data-count-to="${metric[1]}" data-count-suffix="${metric[2]}">0${metric[2]}</span></strong>
-                <span><i class="matrix-check" aria-hidden="true">&#10003;</i>${metric[3]}</span>
-              </div>`).join("")}
-            </div>
           </section>
           ${selectedAccount ? `<div class="login-modal-backdrop" data-login-close>
             <form class="credential-panel login-modal" id="credentialLogin" aria-label="${selectedDetails.title} workspace access">
@@ -3481,8 +3491,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         animateCountUps(els.loginPanel);
         els.loginPanel.querySelectorAll("[data-demo-user]").forEach(button => {
           button.addEventListener("click", () => {
-            state.selectedLoginRole = button.dataset.demoUser;
-            renderLogin();
+            enterRole(demoAccounts[button.dataset.demoUser]);
           });
         });
         const form = $("credentialLogin");
@@ -3516,7 +3525,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       document.body.classList.toggle("is-legal", state.role === "Legal/Compliance");
       const account = state.user || { name: state.role, accessLevel: "Incident Response", shift: "Active", clearance: "IR" };
       els.loginPanel.innerHTML = `
-        <div><span class="session-badge">Workspace active</span><p class="small">Welcome, ${account.name}. Role: ${state.role}. Access level: ${account.accessLevel}. Assignment: ${state.scenarioStarted ? escapeHtml(state.scenarioTitle) : "Choose scenario"} / Difficulty ${state.difficulty}.</p></div>
+        <div class="session-summary"><b>${account.name}</b><span>${state.role}</span><span>${state.scenarioStarted ? escapeHtml(state.scenarioTitle) : "No scenario running"} · ${state.difficulty}</span></div>
         <button class="btn ghost" id="switchRoleBtn" type="button">Switch role</button>`;
       $("switchRoleBtn").addEventListener("click", () => {
         clearSavedSession();
@@ -3953,9 +3962,13 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         logAction("Opened WAF alert investigation workspace");
       }
       document.body.dataset.activePage = page;
+      const scenarioIdle = state.loggedIn && !state.scenarioStarted;
+      document.body.classList.toggle("scenario-idle", scenarioIdle);
+      updateResumeButton();
       document.querySelectorAll(".nav-btn").forEach(button => {
         const allowed = state.loggedIn && roleAccess[state.role].pages.includes(button.dataset.page);
         button.classList.toggle("is-hidden-for-role", !allowed);
+        button.disabled = scenarioIdle && button.dataset.page !== "scenarios";
         button.classList.toggle("active", button.dataset.page === page);
       });
       if (els.inboxNavBtn) els.inboxNavBtn.textContent = state.role === "Incident Commander" ? "Incident Updates" : "SOC Inbox";
@@ -5355,3 +5368,39 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
     requestAnimationFrame(drawRiskRadar);
     window.setInterval(renderLivePulse, 2600);
 
+
+// Slide-out sidebar: the menu button opens it; tapping outside, Escape or choosing a page closes it.
+(function setupNavDrawer() {
+  const toggle = document.getElementById("navToggle");
+  const nav = document.getElementById("appNav");
+  const backdrop = document.getElementById("navBackdrop");
+  if (!toggle || !nav || !backdrop) return;
+
+  function setOpen(open) {
+    document.body.classList.toggle("nav-open", open);
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    if (open) {
+      const current = nav.querySelector(".nav-btn.active") || nav.querySelector(".nav-btn:not(:disabled)");
+      if (current) current.focus({ preventScroll: true });
+    }
+  }
+
+  toggle.addEventListener("click", () => setOpen(!document.body.classList.contains("nav-open")));
+  backdrop.addEventListener("click", () => setOpen(false));
+  const closeBtn = document.getElementById("navClose");
+  if (closeBtn) closeBtn.addEventListener("click", () => { setOpen(false); toggle.focus(); });
+  nav.addEventListener("click", event => {
+    if (event.target.closest(".nav-btn")) setOpen(false);
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && document.body.classList.contains("nav-open")) {
+      setOpen(false);
+      toggle.focus();
+    }
+  });
+  // Leaving the workspace (Switch role) always leaves the menu closed.
+  new MutationObserver(() => {
+    if (!document.body.classList.contains("is-logged-in")) setOpen(false);
+  }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+})();

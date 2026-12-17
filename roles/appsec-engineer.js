@@ -4,7 +4,7 @@
     leftMetrics: `
         <div class="panel card appsec-only">
           <h2>AppSec Metrics</h2>
-          <div class="metrics" id="appsecMetrics" style="margin-top: 12px;"></div>
+          <div class="metrics" id="appsecMetrics"></div>
         </div>`,
     warroom: `
         <section class="panel commander-panel appsec-only">
