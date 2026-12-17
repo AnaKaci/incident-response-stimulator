@@ -5742,9 +5742,10 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
   }
 
   // "About this page": the description under each page title moves into a pop-up.
-  document.querySelectorAll(".page-section > .panel").forEach(panel => {
-    const heading = panel.querySelector(":scope > h2, :scope > div > h2");
-    const intro = heading ? heading.parentElement.querySelector(":scope > h2 + p.small") : null;
+  // The Dashboard is left alone: its texts are the live objective, not help.
+  document.querySelectorAll(".page-section:not([data-page-section='warroom']) > .panel").forEach(panel => {
+    const heading = panel.querySelector("h2");
+    const intro = heading && heading.nextElementSibling && heading.nextElementSibling.matches("p.small") ? heading.nextElementSibling : null;
     if (!heading || !intro || panel.dataset.aboutReady) return;
     panel.dataset.aboutReady = "true";
     intro.classList.add("page-intro-hidden");
