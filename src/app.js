@@ -2411,8 +2411,27 @@
       }));
     }
 
+    // AppSec Metrics: always filled, also while AppSec waits for its assignment.
+    function renderAppSecMetrics() {
+      const appsecResidualRisk = state.patchDeployed ? "VERY LOW" : state.patchTested && state.appsecPatchApplied ? "LOW" : state.appsecPatchApplied ? "MEDIUM" : "HIGH";
+      const appsecDeploymentStatus = state.patchDeployed ? "APPROVED" : state.appsecDeploymentRequested ? "PENDING COMMANDER APPROVAL" : "NOT REQUESTED";
+      if (els.appsecMetrics) {
+        els.appsecMetrics.innerHTML = [
+          ["Vulnerability", "SQL Injection"],
+          ["Endpoint", "/customers"],
+          ["Exploitability", state.appsecExploitReproduced ? "CONFIRMED" : "HIGH"],
+          ["Root cause", state.appsecRootCauseConfirmed ? "CONFIRMED" : "NOT VALIDATED"],
+          ["Patch status", state.appsecPatchApplied ? "READY" : "NOT STARTED"],
+          ["Tests", state.patchTested ? "3 / 3 PASSED" : "0 / 3"],
+          ["Deployment", appsecDeploymentStatus],
+          ["Residual risk", appsecResidualRisk]
+        ].map(item => `<div class="card metric"><span class="small">${item[0]}</span><strong>${item[1]}</strong></div>`).join("");
+      }
+    }
+
     function renderAppSec() {
       if (!els.appsecCode) return;
+      renderAppSecMetrics();
       if (!appsecReady() && !state.appsecHandoffAccepted) {
         if (els.appsecHandoff) els.appsecHandoff.innerHTML = `
           <div class="ready-row info"><span class="row-mark" aria-hidden="true"></span><span class="row-label">AppSec Status</span>${rowValue(`STANDBY`)}</div>
@@ -2446,18 +2465,6 @@
       }
       const appsecResidualRisk = state.patchDeployed ? "VERY LOW" : state.patchTested && state.appsecPatchApplied ? "LOW" : state.appsecPatchApplied ? "MEDIUM" : "HIGH";
       const appsecDeploymentStatus = state.patchDeployed ? "APPROVED" : state.appsecDeploymentRequested ? "PENDING COMMANDER APPROVAL" : "NOT REQUESTED";
-      if (els.appsecMetrics) {
-        els.appsecMetrics.innerHTML = [
-          ["Vulnerability", "SQL Injection"],
-          ["Endpoint", "/customers"],
-          ["Exploitability", state.appsecExploitReproduced ? "CONFIRMED" : "HIGH"],
-          ["Root cause", state.appsecRootCauseConfirmed ? "CONFIRMED" : "NOT VALIDATED"],
-          ["Patch status", state.appsecPatchApplied ? "READY" : "NOT STARTED"],
-          ["Tests", state.patchTested ? "3 / 3 PASSED" : "0 / 3"],
-          ["Deployment", appsecDeploymentStatus],
-          ["Residual risk", appsecResidualRisk]
-        ].map(item => `<div class="card metric"><span class="small">${item[0]}</span><strong>${item[1]}</strong></div>`).join("");
-      }
       if (els.appsecWarRoomSummary) {
         els.appsecWarRoomSummary.innerHTML = [
           ["SOC finding", "Suspected SQLi on /customers?id="],

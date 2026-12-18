@@ -6748,3 +6748,84 @@
         height: auto;
       }
     }
+
+    /* ===== Roomier spacing: 4 / 12 / 16 / 20 / 24 ===== */
+    /* Page level and between panels, columns and card grids */
+    body.is-logged-in .app { gap: 24px; }
+
+    body.is-logged-in :is(.dashboard, .left, .center, .right, .workspace-grid, .scenario-grid,
+      .comms-grid, .report-builder-grid, .evidence-game-grid, .hypothesis-grid, .asset-grid,
+      .service-health-grid, .ai-grid, .ai-live-grid, .lab-grid, .killgame-grid, .role-grid, .command-grid,
+      .tradeoff-grid, .recommendations, .detail-grid) {
+      gap: 24px;
+    }
+
+    body.is-logged-in .page-section.active,
+    body.is-logged-in .waf-alert-page.active {
+      gap: 24px;
+    }
+
+    /* Role-only sections are not grids, so their panels get the same space as margins */
+    body.is-logged-in .page-section:is(.analyst-only, .commander-only, .appsec-only, .legal-only):not(.waf-alert-page) > * + * {
+      margin-top: 24px;
+    }
+
+    /* Inside panels */
+    :where(body.is-logged-in .dashboard .panel:not(.map-panel)) { gap: 20px; }
+
+    body.is-logged-in .dashboard .panel:not(.map-panel) { padding: 24px; }
+
+    body.is-logged-in .incident-command {
+      padding: 24px;
+      gap: 20px 24px;
+    }
+
+    body.is-logged-in .dashboard .phase-panel,
+    body.is-logged-in .dashboard .feed,
+    body.is-logged-in .dashboard .panel:has(> h2 + .actions),
+    body.is-logged-in .dashboard .panel:has(> .heading-block + .actions) {
+      gap: 16px;
+    }
+
+    /* Keep a description 4px under its heading, and the small label 4px above a title */
+    body.is-logged-in .dashboard .panel > :is(h2, h3) + p.small { margin: -16px 0 0; }
+    body.is-logged-in .dashboard .panel > div > :is(h2, h3) + p.small { margin-top: 4px; }
+    body.is-logged-in .dashboard .panel > .session-badge:first-child { margin-bottom: -16px; }
+
+    /* Cards inside panels */
+    body.is-logged-in .dashboard :is(.workspace-card, .card:not(.panel), .feed-item, .detail-box, .brief-card,
+      .report-preview, .scenario-card, .hypothesis-card, .asset-state-card, .message-card, .request-card,
+      .doc-card, .choice, .evidence-pick, .tradeoff-card, .command-card, .rec-card, .ai-answer,
+      .confidence-panel, .outcome) {
+      gap: 16px;
+      padding: 20px;
+    }
+
+    body.is-logged-in .dashboard .inbox-alert { padding: 20px 20px 20px 24px; }
+
+    body.is-logged-in .dashboard :is(.tool-step, .status-light, .log-row, .service-row, .task-row) {
+      padding: 12px 14px;
+    }
+
+    /* Button rows and lists (status rows keep their dividers instead of gaps) */
+    body.is-logged-in :is(.actions, .objective-actions, .pill-row, .view-buttons, .prompt-row, .query-examples,
+      .scenario-controls, .sim-controls, .tool-chain, .task-list, .recent-actions, .ai-stream, .inbox-list,
+      .feed-list, .terminal-suggestions, .mission-steps) {
+      gap: 12px;
+    }
+
+    body.is-logged-in .current-objective { gap: 24px; }
+
+    body.is-logged-in .phase-panel .phase-list { column-gap: 16px; }
+
+    @media (max-width: 920px) {
+      body.is-logged-in .app { gap: 16px; }
+      body.is-logged-in .dashboard .panel:not(.map-panel),
+      body.is-logged-in .incident-command { padding: 18px; }
+      body.is-logged-in :is(.dashboard, .left, .center, .right) { gap: 16px; }
+    }
+
+    body.is-logged-in .incident-head > div:first-child {
+      display: grid;
+      gap: 12px;
+    }
