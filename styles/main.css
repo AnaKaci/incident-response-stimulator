@@ -6402,3 +6402,219 @@
     body.is-logged-in .nav-btn.is-next {
       justify-content: space-between;
     }
+
+    /* ===== Status rows: icon | label | value (or icon | text | action) ===== */
+    body.is-logged-in .readiness-list {
+      gap: 0;
+    }
+
+    body.is-logged-in .ready-row {
+      display: grid;
+      grid-template-columns: 18px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 6px 12px;
+      min-height: 44px;
+      padding: 10px 2px;
+      border: 0;
+      border-bottom: 1px solid rgba(255, 255, 255, .07);
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+      color: rgba(235, 235, 235, .78);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    body.is-logged-in .ready-row:last-child { border-bottom: 0; }
+
+    /* Plain text rows span the middle column; a trailing button sits on the right */
+    body.is-logged-in .ready-row > span:not(.row-mark):not(.row-label):not(.row-value) {
+      grid-column: 2;
+      min-width: 0;
+    }
+
+    body.is-logged-in .ready-row > span:only-of-type:not(.row-mark),
+    body.is-logged-in .ready-row > .row-mark + span:last-child:not(.row-value) {
+      grid-column: 2 / -1;
+    }
+
+    .row-label {
+      grid-column: 2;
+      min-width: 0;
+      color: rgba(235, 235, 235, .6);
+    }
+
+    .row-value {
+      grid-column: 3;
+      justify-self: end;
+      max-width: 34ch;
+      color: var(--text);
+      font-weight: 500;
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+
+    /* Short statuses (PENDING, NOT ESTABLISHED) read as badges */
+    .row-value.is-status {
+      padding: 3px 9px;
+      border: 1px solid rgba(255, 255, 255, .14);
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .06em;
+      line-height: 1.4;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ready-row.done .row-value.is-status {
+      border-color: rgba(16, 185, 129, .5);
+      background: rgba(16, 185, 129, .1);
+      color: #6EE7B7;
+    }
+
+    .ready-row.pending .row-value.is-status,
+    .ready-row:not(.done):not(.info) .row-value.is-status {
+      border-color: rgba(234, 179, 8, .45);
+      background: rgba(234, 179, 8, .08);
+      color: #FDE68A;
+    }
+
+    body.is-logged-in .ready-row.done { color: rgba(235, 235, 235, .86); }
+
+    /* Drawn icons: check (done), amber ring (pending or unknown), small dot (information) */
+    .row-mark {
+      position: relative;
+      grid-column: 1;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+    }
+
+    .ready-row:not(.done):not(.info) .row-mark {
+      border: 1.5px solid rgba(234, 179, 8, .75);
+    }
+
+    .ready-row.info .row-mark::after {
+      content: "";
+      position: absolute;
+      inset: 6px;
+      border-radius: 50%;
+      background: rgba(235, 235, 235, .45);
+    }
+
+    .ready-row.done .row-mark {
+      background: rgba(16, 185, 129, .16);
+      border: 1.5px solid rgba(16, 185, 129, .75);
+    }
+
+    .ready-row.done .row-mark::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 45%;
+      width: 4px;
+      height: 8px;
+      border: solid #6EE7B7;
+      border-width: 0 2px 2px 0;
+      transform: translate(-50%, -50%) rotate(45deg);
+    }
+
+    body.is-logged-in .ready-row > .btn {
+      grid-column: 3;
+      justify-self: end;
+    }
+
+    /* Phase markers: drawn instead of text glyphs */
+    .phase .dot {
+      position: relative;
+      font-size: 0;
+    }
+
+    .phase.current .dot::after {
+      content: "";
+      position: absolute;
+      inset: 7px;
+      border-radius: 50%;
+      background: #050505;
+    }
+
+    .phase.done .dot::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 45%;
+      width: 5px;
+      height: 10px;
+      border: solid #050505;
+      border-width: 0 2px 2px 0;
+      transform: translate(-50%, -50%) rotate(45deg);
+    }
+
+    .outcome-verdict { font-weight: 700; }
+
+    @media (max-width: 560px) {
+      body.is-logged-in .ready-row {
+        grid-template-columns: 18px minmax(0, 1fr);
+      }
+
+      .row-value,
+      body.is-logged-in .ready-row > .btn {
+        grid-column: 2;
+        justify-self: start;
+        text-align: left;
+      }
+    }
+
+    /* Label-over-value blocks (report preview, briefings, pop-ups): no side bar,
+       a small muted label above the value, dividers between blocks */
+    body .report-section,
+    body.is-logged-in .drawer-card .report-section {
+      gap: 3px;
+      padding: 0;
+      border-left: 0;
+    }
+
+    body .report-section + .report-section {
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, .07);
+    }
+
+    body .report-section > strong:first-child {
+      color: rgba(235, 235, 235, .6);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    body .report-section > :not(strong:first-child) {
+      color: var(--text);
+    }
+
+    /* Evidence chains (AppSec, Legal): a named step with its description */
+    body.is-logged-in .log-row.chain-row {
+      display: grid;
+      gap: 3px;
+      grid-template-rows: auto;
+      align-content: start;
+      height: auto;
+      min-height: 0;
+      padding: 12px 14px;
+      font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      text-align: left;
+    }
+
+    .log-row.chain-row b {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .log-row.chain-row span {
+      color: rgba(235, 235, 235, .62);
+    }
+
+    body.is-logged-in .tool-chain:has(> .chain-row) {
+      align-content: start;
+      grid-auto-rows: auto;
+    }
