@@ -6618,3 +6618,133 @@
       align-content: start;
       grid-auto-rows: auto;
     }
+
+    /* ===== Workflow / phase track: numbered steps joined by a line, read left to right ===== */
+    body.is-logged-in .phase-panel .phase-list {
+      display: grid;
+      grid-template-columns: none;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+      gap: 12px;
+      counter-reset: phase-step;
+    }
+
+    body.is-logged-in .phase-panel .phase {
+      position: relative;
+      display: grid;
+      grid-template-columns: none;
+      grid-template-rows: auto auto;
+      align-content: start;
+      gap: 10px;
+      padding: 0;
+      border: 0;
+      background: none;
+      opacity: 1;
+      counter-increment: phase-step;
+    }
+
+    /* Connector to the next step */
+    body.is-logged-in .phase-panel .phase:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      top: 13px;
+      left: 34px;
+      right: -6px;
+      height: 2px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, .12);
+    }
+
+    body.is-logged-in .phase-panel .phase.done:not(:last-child)::after {
+      background: rgba(16, 185, 129, .7);
+    }
+
+    body.is-logged-in .phase-panel .phase .dot {
+      position: relative;
+      width: 28px;
+      height: 28px;
+      border: 1.5px solid rgba(255, 255, 255, .22);
+      background: #0b0f0e;
+      color: rgba(235, 235, 235, .6);
+      animation: none;
+      box-shadow: none;
+    }
+
+    /* Step number for steps not done yet */
+    body.is-logged-in .phase-panel .phase:not(.done) .dot::before {
+      content: counter(phase-step);
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+
+    body.is-logged-in .phase-panel .phase.current .dot {
+      border-color: transparent;
+      background: var(--accent);
+      color: #050505;
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, .18);
+    }
+
+    body.is-logged-in .phase-panel .phase.current .dot::after { content: none; }
+
+    body.is-logged-in .phase-panel .phase.done .dot {
+      border-color: rgba(16, 185, 129, .75);
+      background: rgba(16, 185, 129, .16);
+    }
+
+    body.is-logged-in .phase-panel .phase.done .dot::after {
+      border-color: #6EE7B7;
+    }
+
+    body.is-logged-in .phase-panel .phase strong {
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.35;
+      color: rgba(235, 235, 235, .6);
+      text-wrap: balance;
+    }
+
+    body.is-logged-in .phase-panel .phase:is(.done, .current) strong { color: var(--text); }
+
+    body.is-logged-in .phase-panel .phase span:not(.dot) {
+      margin-top: 3px;
+      font-size: 13px;
+      color: rgba(235, 235, 235, .58);
+    }
+
+    body.is-logged-in .phase-panel .phase.current span:not(.dot) {
+      color: #6EE7B7;
+      font-weight: 600;
+    }
+
+    body.is-logged-in .phase-panel .phase.done span:not(.dot) { color: #6EE7B7; }
+
+    /* Narrow screens: the same track, top to bottom */
+    @media (max-width: 900px) {
+      body.is-logged-in .phase-panel .phase-list {
+        grid-auto-flow: row;
+        grid-auto-columns: auto;
+        gap: 0;
+      }
+
+      body.is-logged-in .phase-panel .phase {
+        grid-template-columns: 28px minmax(0, 1fr);
+        grid-template-rows: none;
+        gap: 12px;
+        padding-bottom: 16px;
+      }
+
+      body.is-logged-in .phase-panel .phase:not(:last-child)::after {
+        top: 34px;
+        bottom: 4px;
+        left: 13px;
+        right: auto;
+        width: 2px;
+        height: auto;
+      }
+    }

@@ -3235,9 +3235,9 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         els.phases.innerHTML = commanderPhases.map((item, index) => {
           const done = item[1];
           const current = index === (activeIndex === -1 ? commanderPhases.length - 1 : activeIndex);
-          return `<div class="phase ${done ? "done" : current ? "current" : ""}">
+          return `<div class="phase ${done ? "done" : current ? "current" : ""}" role="listitem"${current ? ' aria-current="step"' : ""}>
             <span class="dot" aria-hidden="true"></span>
-            <div><strong>${item[0]}</strong><span>${done ? "completed" : current ? "active command step" : "locked"}</span></div>
+            <div><strong>${item[0]}</strong>${done ? "<span>Done</span>" : current ? "<span>Now</span>" : ""}</div>
           </div>`;
         }).join("");
         return;
@@ -3256,9 +3256,9 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         els.phases.innerHTML = appsecPhases.map((item, index) => {
           const done = item[1];
           const current = index === (activeIndex === -1 ? appsecPhases.length - 1 : activeIndex);
-          return `<div class="phase ${done ? "done" : current ? "current" : ""}">
+          return `<div class="phase ${done ? "done" : current ? "current" : ""}" role="listitem"${current ? ' aria-current="step"' : ""}>
             <span class="dot" aria-hidden="true"></span>
-            <div><strong>${item[0]}</strong><span>${done ? "complete" : current ? "active remediation step" : "locked"}</span></div>
+            <div><strong>${item[0]}</strong>${done ? "<span>Done</span>" : current ? "<span>Now</span>" : ""}</div>
           </div>`;
         }).join("");
         return;
@@ -3278,21 +3278,21 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         els.phases.innerHTML = legalPhases.map((item, index) => {
           const done = item[1];
           const current = index === (activeIndex === -1 ? legalPhases.length - 1 : activeIndex);
-          return `<div class="phase ${done ? "done" : current ? "current" : ""}">
+          return `<div class="phase ${done ? "done" : current ? "current" : ""}" role="listitem"${current ? ' aria-current="step"' : ""}>
             <span class="dot" aria-hidden="true"></span>
-            <div><strong>${item[0]}</strong><span>${done ? "complete" : current ? "active compliance step" : "locked"}</span></div>
+            <div><strong>${item[0]}</strong>${done ? "<span>Done</span>" : current ? "<span>Now</span>" : ""}</div>
           </div>`;
         }).join("");
         return;
       }
       els.phases.innerHTML = phases.map((phase, index) => {
         const status = index < state.phase ? "done" : index === state.phase ? "current" : "";
-        const detail = state.history[index]?.choice || (index === state.phase ? "Decision required before next phase" : "Awaiting prior decision");
+        const detail = state.history[index]?.choice ? `You chose: ${state.history[index].choice}` : index === state.phase ? "Now: decision needed" : "";
         const decide = index === state.phase && state.role === "SOC Analyst"
           ? `<button class="phase-link" type="button" data-phase-decide>Decide on the WAF Alert page</button>` : "";
-        return `<div class="phase ${status}">
+        return `<div class="phase ${status}" role="listitem"${status === "current" ? ' aria-current="step"' : ""}>
           <span class="dot" aria-hidden="true"></span>
-          <div><strong>${phase.title}</strong><span>${detail}</span>${decide}</div>
+          <div><strong>${phase.title}</strong>${detail ? `<span>${escapeHtml(detail)}</span>` : ""}${decide}</div>
         </div>`;
       }).join("");
       const decideButton = els.phases.querySelector("[data-phase-decide]");
