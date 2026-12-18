@@ -3518,14 +3518,17 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
           <form class="auth-form" id="authForm" novalidate>
             ${creating ? `<label class="auth-field"><span>Name</span><input id="authName" name="name" type="text" autocomplete="name" required></label>` : ""}
             <label class="auth-field"><span>Email</span><input id="authEmail" name="email" type="email" autocomplete="email" required></label>
-            <label class="auth-field"><span>Password</span><input id="authPassword" name="password" type="password" autocomplete="${creating ? "new-password" : "current-password"}" minlength="6" required></label>
+            <div class="auth-field">
+              <div class="auth-field-head"><label for="authPassword">Password</label>${creating ? "" : `<button class="auth-link" type="button" id="authReset">Forgot password?</button>`}</div>
+              <input id="authPassword" name="password" type="password" autocomplete="${creating ? "new-password" : "current-password"}" minlength="6" required>
+            </div>
             <p class="auth-message ${messageType === "info" ? "is-info" : ""}" id="authMessage" role="alert">${escapeHtml(message)}</p>
             <button class="btn primary auth-submit" type="submit">${creating ? "Create account" : "Sign in"}</button>
           </form>
           <div class="auth-links">
             ${creating
-              ? `<button class="auth-link" type="button" data-auth-mode="signin">Already have an account? Sign in</button>`
-              : `<button class="auth-link" type="button" data-auth-mode="signup">New here? Create an account</button><button class="auth-link" type="button" id="authReset">Forgot password?</button>`}
+              ? `<span class="auth-links-text">Already have an account?</span><button class="auth-link" type="button" data-auth-mode="signin">Sign in</button>`
+              : `<span class="auth-links-text">New here?</span><button class="auth-link" type="button" data-auth-mode="signup">Create an account</button>`}
           </div>
         </section>`;
       const form = $("authForm");
