@@ -76,8 +76,39 @@
             <p class="small">Switch to Kill chain, then click Recon, Exploit, Enumerate, Contain, or Recover.</p>
           </div>
         </section>`,
+    // The WAF alert flow is split over three pages: the alert decision itself,
+    // the attack map, and the SOC terminal. Each page does one job.
     incidentFlow: `
         <div class="page-section analyst-only waf-alert-page" data-page-section="wafalert">
+        <section class="panel incident waf-decision">
+          <div class="incident-head">
+            <div>
+              <div class="pill-row" id="phaseTags"></div>
+              <h2 id="phaseTitle"></h2>
+            </div>
+            <div class="clock" id="clock">09:12</div>
+          </div>
+
+          <div class="narrative" id="story"></div>
+          <div class="choice-grid" id="choices"></div>
+          <div class="outcome" id="outcome" aria-live="polite"></div>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button class="btn primary" id="next" type="button" disabled>Continue incident</button>
+            <button class="btn ghost" id="finish" type="button">Final report</button>
+          </div>
+        </section>
+
+        <section class="panel briefing">
+          <div>
+            <h2>Phase Briefing</h2>
+            <p class="small">Each phase shows what the attacker is doing, what defenders must prove, and what business pressure exists in the real incident.</p>
+          </div>
+          <div class="flow-strip" id="flowStrip"></div>
+          <div class="briefing-grid" id="briefingGrid"></div>
+        </section>
+        </div>
+
+        <div class="page-section analyst-only waf-alert-page" data-page-section="attackmap">
         <section class="panel map-panel waf-attack-path">
           <canvas id="attackMap" aria-label="Animated attack path from attacker to web app, database, SOC, legal, and customers"></canvas>
           <div class="map-label">
@@ -101,37 +132,21 @@
             <p class="small">Switch to Kill chain, then click Recon, Exploit, Enumerate, Contain, or Recover.</p>
           </div>
         </section>
+        </div>
 
-        <section class="panel briefing">
-          <div>
-            <h2>Phase Briefing</h2>
-            <p class="small">Each phase shows what the attacker is doing, what defenders must prove, and what business pressure exists in the real incident.</p>
-          </div>
-          <div class="flow-strip" id="flowStrip"></div>
-          <div class="briefing-grid" id="briefingGrid"></div>
-        </section>
-
-        <section class="panel incident">
-          <div class="incident-head">
-            <div>
-              <div class="pill-row" id="phaseTags"></div>
-              <h2 id="phaseTitle"></h2>
-            </div>
-            <div class="clock" id="clock">09:12</div>
-          </div>
-
-          <div class="narrative" id="story"></div>
-          <div class="choice-grid" id="choices"></div>
-          <div class="outcome" id="outcome" aria-live="polite"></div>
-          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-            <button class="btn primary" id="next" type="button" disabled>Continue incident</button>
-            <button class="btn ghost" id="finish" type="button">Final report</button>
-          </div>
-        </section>
-
+        <div class="page-section analyst-only waf-alert-page" data-page-section="terminal">
         <section class="panel simulation-card">
           <h2>SOC Terminal</h2>
-          <p class="small">Type simulated commands: help, timeline, search ip 198.51.100.24, search user admin, block 198.51.100.24, isolate web-01, snapshot db.</p>
+          <p class="small">Run simulated commands against the incident's logs and systems. Pick a command below to put it in the prompt, then press Run.</p>
+          <div class="terminal-suggestions" aria-label="Commands you can try">
+            <button class="query-chip" type="button" data-terminal-command="help">help</button>
+            <button class="query-chip" type="button" data-terminal-command="timeline">timeline</button>
+            <button class="query-chip" type="button" data-terminal-command="search ip 198.51.100.24">search ip 198.51.100.24</button>
+            <button class="query-chip" type="button" data-terminal-command="search user admin">search user admin</button>
+            <button class="query-chip" type="button" data-terminal-command="snapshot db">snapshot db</button>
+            <button class="query-chip" type="button" data-terminal-command="block 198.51.100.24">block 198.51.100.24</button>
+            <button class="query-chip" type="button" data-terminal-command="isolate web-01">isolate web-01</button>
+          </div>
           <div class="soc-terminal">
             <div class="terminal-output" id="socTerminalOutput"></div>
             <div class="terminal-input-row">

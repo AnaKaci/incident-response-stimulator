@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=dev">
+  <link rel="stylesheet" href="styles/main.css?v=dev">
 </head>
 <body>
   <div class="login-lightning-webgl" aria-hidden="true">
@@ -61,6 +61,8 @@
       <div class="nav-group" role="group" aria-labelledby="nav-group-investigate">
         <span class="nav-group-label" id="nav-group-investigate">Investigate</span>
         <button class="nav-btn" type="button" data-page="wafalert" id="wafAlertNavBtn">WAF Alert</button>
+        <button class="nav-btn" type="button" data-page="attackmap">Attack Map</button>
+        <button class="nav-btn" type="button" data-page="terminal">SOC Terminal</button>
         <button class="nav-btn" type="button" data-page="inbox" id="inboxNavBtn">SOC Inbox</button>
         <button class="nav-btn" type="button" data-page="siem" id="siemNavBtn">SIEM</button>
         <button class="nav-btn" type="button" data-page="evidence">Evidence Center</button>
@@ -136,6 +138,9 @@
       </aside>
 
       <main class="center">
+        <!-- "Your next step": the current objective and the one thing to do next, on every work page -->
+        <section class="mission-bar" id="missionBar" aria-label="Your next step" aria-live="polite" hidden></section>
+
         <div class="page-section" data-page-section="roles">
           <section class="panel simulation-card">
             <h2>Choose Your Incident Role</h2>
@@ -170,11 +175,13 @@
         <div data-role-partial="incidentCommander:warroom"></div>
         <div data-role-partial="appsecEngineer:warroom"></div>
         <section class="panel current-objective">
+          <ol class="mission-journey" id="missionJourney" aria-label="Objectives in this exercise"></ol>
           <div>
             <h2 id="objectiveTitle">Current objective</h2>
             <p class="small" id="objectiveText"></p>
           </div>
-          <div class="objective-actions" id="objectiveActions"></div>
+          <ol class="mission-steps" id="missionSteps" aria-label="Steps for this objective"></ol>
+          <div class="objective-actions" id="objectiveActions" hidden></div>
         </section>
         <section class="panel card phase-panel">
           <h2 id="phasePanelTitle">Incident Phases</h2>
@@ -438,19 +445,20 @@
       <button type="button" data-context-action="escalate">Escalate</button>
     </div>
   </div>
-  <script src="firebase-config.js?v=dev"></script>
-  <script type="module" src="auth.js?v=dev"></script>
-  <script src="scenario-engine.js?v=dev"></script>
-  <script src="roles/soc-analyst.js?v=dev"></script>
-  <script src="roles/incident-commander.js?v=dev"></script>
-  <script src="roles/appsec-engineer.js?v=dev"></script>
-  <script src="roles/legal-compliance.js?v=dev"></script>
-  <script src="script.js?v=dev"></script>
-  <script src="lightning-background.js?v=dev"></script>
+  <!-- Services: Firebase settings, then sign-in and saved progress -->
+  <script src="src/services/firebase-config.js?v=dev"></script>
+  <script type="module" src="src/services/auth.js?v=dev"></script>
+  <!-- Scenario engine, role page templates and the story content -->
+  <script src="src/engine/scenario-engine.js?v=dev"></script>
+  <script src="src/roles/soc-analyst.js?v=dev"></script>
+  <script src="src/roles/incident-commander.js?v=dev"></script>
+  <script src="src/roles/appsec-engineer.js?v=dev"></script>
+  <script src="src/roles/legal-compliance.js?v=dev"></script>
+  <script src="src/content/sql-injection-story.js?v=dev"></script>
+  <!-- The simulator itself, then the interface helpers that sit around it -->
+  <script src="src/app.js?v=dev"></script>
+  <script src="src/ui/nav-drawer.js?v=dev"></script>
+  <script src="src/ui/layout.js?v=dev"></script>
+  <script src="src/ui/lightning-background.js?v=dev"></script>
 </body>
 </html>
-
-
-
-
-

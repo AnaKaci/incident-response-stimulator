@@ -35,14 +35,14 @@
   };
 
   const SCENARIO_FILES = [
-    "scenarios/sql-injection.json",
-    "scenarios/ransomware.json",
-    "scenarios/phishing-account-takeover.json",
-    "scenarios/compromised-admin.json",
-    "scenarios/cloud-credential-leak.json",
-    "scenarios/insider-exfiltration.json",
-    "scenarios/webshell-compromise.json",
-    "scenarios/supply-chain-compromise.json"
+    "data/scenarios/sql-injection.json",
+    "data/scenarios/ransomware.json",
+    "data/scenarios/phishing-account-takeover.json",
+    "data/scenarios/compromised-admin.json",
+    "data/scenarios/cloud-credential-leak.json",
+    "data/scenarios/insider-exfiltration.json",
+    "data/scenarios/webshell-compromise.json",
+    "data/scenarios/supply-chain-compromise.json"
   ];
 
   const EMBEDDED_SCENARIOS = [
