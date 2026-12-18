@@ -3519,8 +3519,9 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
             ${creating ? `<label class="auth-field"><span>Name</span><input id="authName" name="name" type="text" autocomplete="name" required></label>` : ""}
             <label class="auth-field"><span>Email</span><input id="authEmail" name="email" type="email" autocomplete="email" required></label>
             <div class="auth-field">
-              <div class="auth-field-head"><label for="authPassword">Password</label>${creating ? "" : `<button class="auth-link" type="button" id="authReset">Forgot password?</button>`}</div>
+              <label for="authPassword">Password</label>
               <input id="authPassword" name="password" type="password" autocomplete="${creating ? "new-password" : "current-password"}" minlength="6" required>
+              ${creating ? "" : `<button class="auth-link auth-forgot" type="button" id="authReset">Forgot password?</button>`}
             </div>
             <p class="auth-message ${messageType === "info" ? "is-info" : ""}" id="authMessage" role="alert">${escapeHtml(message)}</p>
             <button class="btn primary auth-submit" type="submit">${creating ? "Create account" : "Sign in"}</button>
