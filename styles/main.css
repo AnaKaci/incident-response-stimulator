@@ -6082,3 +6082,323 @@
       outline-offset: 4px;
       border-radius: 4px;
     }
+
+    /* ===== Student guide: objective journey, step checklist, "Your next step" bar ===== */
+    /* Dashboard: the objectives in this exercise, in order */
+    body.is-logged-in .current-objective {
+      display: grid;
+      gap: 18px;
+    }
+
+    .mission-journey {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .journey-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid rgba(255, 255, 255, .08);
+      border-radius: 8px;
+      color: rgba(235, 235, 235, .62);
+    }
+
+    .journey-num,
+    .step-mark {
+      flex: none;
+      display: inline-grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border: 1px solid rgba(255, 255, 255, .2);
+      border-radius: 50%;
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+
+    .journey-text {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .journey-text b {
+      font-weight: 600;
+      text-wrap: balance;
+    }
+
+    .journey-text span {
+      font-size: 12px;
+      color: rgba(235, 235, 235, .55);
+    }
+
+    .journey-item.is-current {
+      border-color: rgba(16, 185, 129, .6);
+      background: rgba(16, 185, 129, .08);
+      color: var(--text);
+    }
+
+    .journey-item.is-current .journey-num {
+      border-color: transparent;
+      background: var(--accent);
+      color: #050505;
+    }
+
+    .journey-item.is-current .journey-text span { color: #6EE7B7; }
+
+    .journey-item.is-done .journey-num,
+    .mission-step.is-done .step-mark {
+      position: relative;
+      border-color: rgba(16, 185, 129, .55);
+      background: rgba(16, 185, 129, .14);
+      color: transparent;
+    }
+
+    /* Drawn check mark for finished items */
+    .journey-item.is-done .journey-num::after,
+    .mission-step.is-done .step-mark::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 45%;
+      width: 6px;
+      height: 11px;
+      border: solid #6EE7B7;
+      border-width: 0 2px 2px 0;
+      transform: translate(-50%, -50%) rotate(45deg);
+    }
+
+    /* Dashboard: the current objective's steps */
+    .mission-steps {
+      display: grid;
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .mission-step {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 12px;
+      min-height: 56px;
+      padding: 10px 12px;
+      border: 1px solid rgba(255, 255, 255, .08);
+      border-radius: 8px;
+    }
+
+    .step-text {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .step-text b {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .step-text span {
+      font-size: 13px;
+      color: rgba(235, 235, 235, .58);
+    }
+
+    .mission-step.is-next {
+      border-color: rgba(16, 185, 129, .6);
+      background: rgba(16, 185, 129, .07);
+    }
+
+    .mission-step.is-next .step-mark {
+      border-color: transparent;
+      background: var(--accent);
+      color: #050505;
+    }
+
+    .mission-step.is-done .step-text b {
+      color: rgba(235, 235, 235, .6);
+      font-weight: 500;
+    }
+
+    .mission-step.is-done .step-text span { color: #6EE7B7; }
+
+    body.is-logged-in .mission-step .btn {
+      white-space: nowrap;
+    }
+
+    /* "Your next step" bar at the top of every work page */
+    .mission-bar[hidden] { display: none !important; }
+
+    body.is-logged-in .mission-bar {
+      position: sticky;
+      top: calc(var(--header-h) + 8px);
+      z-index: 40;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 20px;
+      padding: 12px 16px;
+      border: 1px solid rgba(16, 185, 129, .5);
+      border-radius: 8px;
+      background: rgba(6, 20, 15, .94);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .mission-bar-text {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+      flex: 1 1 360px;
+    }
+
+    .mission-bar-objective {
+      font-size: 13px;
+      color: #6EE7B7;
+    }
+
+    .mission-bar-next {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 12px;
+      font-size: 15px;
+      line-height: 1.4;
+      color: var(--text);
+    }
+
+    .mission-bar-next b { font-weight: 600; }
+
+    .mission-bar-side {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      min-width: 0;
+    }
+
+    .mission-bar-dots {
+      display: inline-flex;
+      gap: 6px;
+    }
+
+    .mission-bar-dots span {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, .18);
+    }
+
+    .mission-bar-dots span.is-done { background: var(--accent); }
+    .mission-bar-dots span.is-next { background: #D1FAE5; }
+
+    /* The control a step points at, briefly marked after "Show me" / "Go to" */
+    .guide-spot {
+      outline: 2px solid #6EE7B7 !important;
+      outline-offset: 4px;
+      animation: guideSpot 2.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes guideSpot {
+      0% { outline-color: rgba(110, 231, 183, 0); outline-offset: 14px; }
+      18% { outline-color: #6EE7B7; outline-offset: 4px; }
+      80% { outline-color: #6EE7B7; }
+      100% { outline-color: rgba(110, 231, 183, 0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .guide-spot { animation: none; }
+    }
+
+    /* Menu: the page where the next step happens */
+    body.is-logged-in .nav-btn.is-next::after {
+      content: "Next";
+      margin-left: auto;
+      padding: 2px 8px;
+      border: 1px solid rgba(16, 185, 129, .6);
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #6EE7B7;
+    }
+
+    body.is-logged-in .nav-btn.active.is-next::after {
+      border-color: rgba(5, 5, 5, .4);
+      color: #050505;
+    }
+
+    /* Incident phases: link from the current SOC phase to the decision */
+    .phase-link {
+      justify-self: start;
+      margin-top: 6px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: #6EE7B7;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+    }
+
+    .phase-link:hover { color: #D1FAE5; }
+
+    /* SOC terminal: commands to try */
+    .terminal-suggestions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Scenario cards that cannot be played yet sit back */
+    body.is-logged-in .scenario-card.draft {
+      opacity: .72;
+    }
+
+    body.is-logged-in .scenario-card.draft .btn[disabled] {
+      color: rgba(235, 235, 235, .55);
+      background: transparent;
+      border-color: rgba(255, 255, 255, .12);
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    @media (max-width: 720px) {
+      .mission-step {
+        grid-template-columns: auto minmax(0, 1fr);
+      }
+
+      .mission-step .btn {
+        grid-column: 2;
+        justify-self: start;
+      }
+
+      body.is-logged-in .mission-bar {
+        position: static;
+      }
+    }
+
+    body.is-logged-in .mission-bar .btn {
+      flex: none;
+      width: auto;
+      white-space: nowrap;
+    }
+
+    body.is-logged-in .nav-btn.is-next {
+      justify-content: space-between;
+    }

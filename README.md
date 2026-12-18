@@ -7,7 +7,7 @@ Incident Response Simulator is a static, browser-based cybersecurity training pl
 ## What's New
 
 - Scenario selection screen with difficulty modes.
-- Reusable scenario engine backed by JSON scenario definitions in `scenarios/`.
+- Reusable scenario engine backed by JSON scenario definitions in `data/scenarios/`.
 - Hidden ground truth separated from player knowledge.
 - Mini SIEM with searchable synthetic telemetry and pivoting.
 - Real SHA-256 evidence hashing using browser crypto.
@@ -66,14 +66,36 @@ https://anakaci.github.io/incident-response-stimulator/
 ## Project Structure
 
 ```text
-index.html
-styles.css
-script.js
-scenario-engine.js
-lightning-background.js
-roles/
-scenarios/
+index.html                     App shell: header, menu, page sections, script order
+404.html                       GitHub Pages fallback that keeps page addresses working
+firestore.rules                Firestore security rules (each user reads and writes only their own data)
+styles/
+  main.css                     All styles: theme tokens, layout, pages, student guide
+src/
+  app.js                       The simulator: state, pages, objectives and the student guide
+  content/
+    sql-injection-story.js     Narrative phases and decisions for the SQL injection exercise
+  engine/
+    scenario-engine.js         Loads scenarios, runs telemetry queries and attacker behaviour
+  roles/                       Page templates for each role
+    soc-analyst.js
+    incident-commander.js
+    appsec-engineer.js
+    legal-compliance.js
+  services/
+    firebase-config.js         Firebase project settings
+    auth.js                    Sign-in and saved progress (Firebase Auth + Firestore)
+  ui/
+    nav-drawer.js              Slide-out menu
+    layout.js                  Help pop-ups, "About this page", folding side panels
+    lightning-background.js    Sign-in screen background
+data/
+  scenarios/                   Scenario definitions (JSON)
+docs/
+  PLATFORM_SUMMARY.md          Platform overview
 ```
+
+Scripts are plain browser scripts loaded in order from `index.html`; there is no build step.
 
 ## Development Notes
 

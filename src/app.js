@@ -1,147 +1,23 @@
-﻿const phases = [
-      {
-        time: "09:12",
-        title: "The flag is real. Is this a bug or an incident?",
-        tags: ["Detection", "Triage", "CTF → SOC"],
-        map: "SQLi traffic is probing the portal.",
-        terminal: "flag{union_select_customer_dump}\nGET /customers?id=12 UNION SELECT email,password_hash FROM users--",
-        mini: "$ socctl create-incident --severity high\nincident_id=INC-2026-0812\nowner=SOC-L2\nstatus=triage",
-        story: "You found a SQL Injection in the customer portal. In the CTF, that proves the exploit. In a real company, the same payload means an attacker may have queried customer data before you arrived. Your first decision determines whether this is handled as a controlled incident or an ignored vulnerability.",
-        translation: "The technical flag becomes an indicator of compromise. The real question is not only 'can we patch it?' but 'has it already been exploited?'.",
-        feed: [
-          { time: "09:12", title: "WAF alert", summary: "UNION SELECT pattern on /customers?id=", source: "Edge WAF", severity: "High", impact: "Active exploit traffic is reaching the portal.", response: "Switch SQLi rule from monitor to block after confirming false-positive risk.", detail: "The payload matches the same technique used to retrieve the CTF flag. In production this is treated as a live exploitation signal." },
-          { time: "09:13", title: "Database anomaly", summary: "users table reads are 8x above baseline", source: "DB audit", severity: "High", impact: "Sensitive rows may have been enumerated.", response: "Preserve query logs, identify affected fields, and correlate with web requests.", detail: "A normal customer profile request should not scan tens of thousands of rows from the users table." },
-          { time: "09:14", title: "Support ticket", summary: "Two customers report unexpected profile data", source: "Customer Support", severity: "Medium", impact: "Possible data mix-up or unauthorized reads.", response: "Link customer reports to request IDs and preserve affected account records.", detail: "Business reports are often the clue that a technical exploit has visible customer impact." }
-        ],
-        evidence: {
-          "HTTP logs": {
-            explain: "These requests connect the CTF payload to real traffic hitting production.",
-            log: "09:10:21 198.51.100.24 GET /customers?id=12\n09:10:28 198.51.100.24 GET /customers?id=12 UNION SELECT email,password_hash FROM users--\n09:11:02 198.51.100.24 GET /customers?id=12 UNION SELECT card_last4,phone FROM customers--"
-          },
-          "Database": {
-            explain: "The database behavior shows this was not just a harmless scan.",
-            log: "query: SELECT email,password_hash FROM users WHERE customer_id IN impacted_session_scope\nrecords accessed: 247\nrole: web_portal_ro"
-          },
-          "Business impact": {
-            explain: "Real incidents connect technical exploitation to customers, law, reputation, and downtime.",
-            log: "system: Customer Portal\ndata classes: email, phone, password_hash, subscription plan\npossible obligations: legal review, customer notification, regulator timeline"
-          }
-        },
-        choices: [
-          { label: "Notify SOC and open an incident", desc: "Create a high-severity ticket, preserve indicators, and assign an owner.", tone: "good", outcome: "Strong move. The issue gets ownership, evidence starts being preserved, and no one treats it as a normal bug ticket.", score: 30, risk: -12, evidence: 18, loss: 8000 },
-          { label: "Patch immediately without triage", desc: "Fix the query as fast as possible and move on.", tone: "warn", outcome: "The patch helps, but you lose context. If data was queried before the patch, the company still needs to know.", score: 8, risk: -4, evidence: -10, loss: 65000 },
-          { label: "Ignore it as a lab finding", desc: "Assume it only matters inside the CTF environment.", tone: "bad", outcome: "The attacker keeps testing the endpoint. A technical alert becomes a customer-data breach.", score: -25, risk: 24, evidence: -8, loss: 280000 },
-          { label: "Preserve evidence first", desc: "Export logs, payloads, database traces, and timestamps before changes.", tone: "good", outcome: "Evidence quality improves. The team can now separate your test from attacker activity.", score: 24, risk: -6, evidence: 28, loss: 12000 }
-        ]
-      },
-      {
-        time: "09:27",
-        title: "Scope the damage before guessing",
-        tags: ["Evidence", "Scope", "Forensics"],
-        map: "The database path is under investigation.",
-        terminal: "$ siem search src_ip=198.51.100.24 earliest=-30d\nmatches=37\nrelated_rules=WAF-1192,DB-8841,IAM-2210",
-        mini: "$ db-audit summarize --table users\nrows_accessed=247\nexternal_exfiltration=not_established\nconfidence=medium-high",
-        story: "SOC confirms suspicious traffic before your CTF discovery. Now you must determine what happened: which tables were queried, whether credentials were reused, and whether the attacker moved beyond the web app.",
-        translation: "A CTF validates exploitation. A real-world investigation validates scope: what was accessed, by whom, when, and with what business impact.",
-        feed: [
-          { time: "09:22", title: "SIEM correlation", summary: "Same IP attempted /admin/export before SQLi", source: "SIEM", severity: "High", impact: "The actor may have attempted bulk export before exploiting SQLi.", response: "Search the IP, user-agent, and session IDs across 30 days.", detail: "Correlation turns isolated alerts into a timeline: reconnaissance, exploitation, then possible data access." },
-          { time: "09:25", title: "IAM alert", summary: "web_portal_ro used from an unusual execution path", source: "Identity logs", severity: "Medium", impact: "The service role may be abused beyond expected application flow.", response: "Rotate the credential and restrict the role while preserving authentication logs.", detail: "Read-only credentials can still cause a breach if they expose sensitive tables." },
-          { time: "09:27", title: "Legal message", summary: "Do we have confirmed customer data exposure?", source: "Legal", severity: "Medium", impact: "Notification obligations depend on evidence-backed scope.", response: "Separate confirmed, likely, and unknown facts in the incident record.", detail: "Legal does not need panic. Legal needs facts, timestamps, affected data classes, and confidence levels." }
-        ],
-        evidence: {
-          "SIEM": {
-            explain: "Correlation turns separate events into an incident story.",
-            log: "rule: Web exploit followed by sensitive table scan\nsource: 198.51.100.24\nconfidence: high\nrelated events: WAF-1192, DB-8841, IAM-2210"
-          },
-          "Accounts": {
-            explain: "Account review checks whether the attacker reused credentials or tokens.",
-            log: "web_portal_ro: read-only, no MFA, password rotated 120 days ago\nadmin_exporter: 14 failed login attempts\ncustomer_support_api: no suspicious use"
-          },
-          "Customer scope": {
-            explain: "Scope is the basis for legal, customer, and executive decisions.",
-            log: "confirmed records accessed: 247\nexternal exfiltration: not established\nsensitive fields: name, email, password_hash\npayment data: not stored in portal database"
-          }
-        },
-        choices: [
-          { label: "Search IoCs across SIEM and DB", desc: "Hunt for IP, payload, query pattern, user-agent, and time window.", tone: "good", outcome: "You discover the attack started two hours before the flag. Scope becomes defensible instead of guessed.", score: 32, risk: -10, evidence: 24, loss: 18000 },
-          { label: "Delete your test logs", desc: "Remove your CTF activity so it does not confuse the investigation.", tone: "bad", outcome: "Chain of custody is damaged. The team can no longer cleanly separate testing from attacker actions.", score: -35, risk: 15, evidence: -35, loss: 360000 },
-          { label: "Ask only the developer", desc: "Rely on the memory of the person who built the feature.", tone: "warn", outcome: "Developer context helps, but memory is not evidence. Scope remains incomplete.", score: 6, risk: 6, evidence: 4, loss: 90000 },
-          { label: "Rotate the service account", desc: "Change database credentials and restrict the web role.", tone: "good", outcome: "The attacker loses a likely replay path and future database access becomes harder.", score: 26, risk: -14, evidence: 8, loss: 16000 }
-        ]
-      },
-      {
-        time: "09:45",
-        title: "Contain the attack without breaking the business",
-        tags: ["Containment", "Patch", "Business"],
-        map: "Containment controls are moving between WAF, app, and database.",
-        terminal: "$ waf rule enable SQLI-CUSTOMERS-ENDPOINT --mode block\nstatus=blocking\nfalse_positive_estimate=low",
-        mini: "$ deploy patch customer-portal#4821\nchange=parameterized_query\nhealth=monitoring",
-        story: "The portal is active and customers are online. Leaving the exploit open increases damage, but taking everything offline creates business loss. You need containment that reduces risk while preserving evidence and service.",
-        translation: "Patching is only one part. Real containment balances exploit blocking, evidence preservation, uptime, testing, and communication.",
-        feed: [
-          { time: "09:38", title: "Traffic spike", summary: "Repeated SQLi payloads are still reaching monitor-mode WAF", source: "WAF telemetry", severity: "High", impact: "The attacker is still active while the exploit remains reachable.", response: "Enable blocking for this endpoint and monitor false positives.", detail: "Monitor mode is useful for learning. During active exploitation, it must become enforcement." },
-          { time: "09:41", title: "Business owner", summary: "Customer portal should stay online if possible", source: "Product owner", severity: "Medium", impact: "Downtime creates customer and revenue impact.", response: "Prefer targeted containment over full shutdown when technically safe.", detail: "Security decisions are also business decisions. The best response reduces risk without unnecessary outage." },
-          { time: "09:45", title: "Dev team", summary: "Parameterized query patch is ready for review", source: "Engineering", severity: "Low", impact: "Permanent remediation is available.", response: "Review, test, deploy, and monitor application health.", detail: "A WAF can buy time. The application patch removes the root cause." }
-        ],
-        evidence: {
-          "Patch diff": {
-            explain: "This is the core technical fix: stop building SQL with string concatenation.",
-            log: "- query = \"SELECT * FROM customers WHERE id = \" + req.query.id\n+ query = \"SELECT * FROM customers WHERE id = ?\"\n+ db.execute(query, [req.query.id])"
-          },
-          "WAF": {
-            explain: "WAF blocking can reduce immediate risk while the application patch is deployed.",
-            log: "candidate rule: block UNION SELECT, information_schema, stacked queries\nmode: monitor -> block\nexpected false positives: low for /customers endpoint"
-          },
-          "Downtime": {
-            explain: "Security decisions directly affect revenue and customer trust.",
-            log: "portal users online: 1,284\nestimated revenue impact if offline: €4,500/hour\ncurrent risk if online without block: high"
-          }
-        },
-        choices: [
-          { label: "Enable WAF block and deploy tested patch", desc: "Block active payloads, deploy the parameterized query patch, and monitor errors.", tone: "good", outcome: "The exploit path is blocked quickly and the real fix lands with control. This is practical containment.", score: 34, risk: -22, evidence: 6, loss: 22000 },
-          { label: "Take the portal offline silently", desc: "Shut everything down without support, legal, or business coordination.", tone: "warn", outcome: "The attack stops, but the business and support teams are surprised. Technical containment creates avoidable chaos.", score: 2, risk: -12, evidence: 2, loss: 140000 },
-          { label: "Wait for tomorrow's maintenance window", desc: "Keep the system open until the normal deployment time.", tone: "bad", outcome: "The attacker gets more time. Maintenance windows do not matter when there is active exploitation.", score: -32, risk: 28, evidence: -4, loss: 520000 },
-          { label: "Deploy the patch without testing", desc: "Push directly to production as fast as possible.", tone: "warn", outcome: "The vulnerability closes, but checkout errors spike and support volume increases.", score: 8, risk: -8, evidence: 0, loss: 110000 }
-        ]
-      },
-      {
-        time: "10:20",
-        title: "Close the incident with a real report",
-        tags: ["Legal", "Recovery", "Lessons"],
-        map: "The incident moves from containment to recovery and reporting.",
-        terminal: "$ incident report generate INC-2026-0812\nsections=timeline,scope,impact,actions,lessons\nstatus=draft_ready",
-        mini: "$ runbook create web-exploit-response\nowners=SOC,AppSec,Legal,Engineering\nreview=scheduled",
-        story: "The exploit path is controlled. Now the company needs a clear record: what happened, what data may have been touched, what actions were taken, and what changes prevent the same weakness from returning.",
-        translation: "A real incident does not end with a flag or a patch. It ends with evidence-backed reporting, ownership, lessons learned, and durable fixes.",
-        feed: [
-          { time: "10:02", title: "SOC update", summary: "No SQLi payloads passed after WAF block", source: "SOC", severity: "Low", impact: "Containment appears effective.", response: "Continue monitoring and validate patch telemetry.", detail: "Good containment is measured, not assumed. Watch both security and application health signals." },
-          { time: "10:11", title: "Legal request", summary: "Need written scope and evidence summary", source: "Legal", severity: "Medium", impact: "External communication may depend on the report.", response: "Deliver confirmed facts, likely exposure, unknowns, and next update time.", detail: "A precise report prevents both under-reporting and unnecessary alarm." },
-          { time: "10:20", title: "CTO request", summary: "Prepare post-incident actions for board update", source: "Executive", severity: "Medium", impact: "Leadership needs risk reduction, not just technical detail.", response: "Translate the incident into control improvements and owners.", detail: "The board cares about customer risk, business exposure, and whether the same incident can happen again." }
-        ],
-        evidence: {
-          "Timeline": {
-            explain: "A clean timeline makes the incident understandable for technical and non-technical stakeholders.",
-            log: "09:10 first suspicious SQLi request\n09:12 CTF flag confirms exploitable SQLi\n09:18 SOC ticket opened\n09:31 scope search started\n09:47 WAF block enabled\n10:02 patch deployed and monitored"
-          },
-          "Report": {
-            explain: "The report separates confirmed facts from assumptions.",
-            log: "confirmed: SQL Injection existed and was exploited for table scans\nlikely: customer contact data was queried\nnot confirmed: payment data exposure\nactions: SOC escalation, evidence preservation, credential rotation, WAF block, parameterized query patch"
-          },
-          "Hardening": {
-            explain: "This is where a CTF lesson becomes a permanent security improvement.",
-            log: "add SAST check for SQLi\nrequire parameterized queries\nrotate DB credentials every 60 days\ncreate runbook: Web exploit -> Incident response\nrun tabletop exercise for SOC + Dev"
-          }
-        },
-        choices: [
-          { label: "Write an evidence-backed report", desc: "Include timeline, scope, decisions, business impact, and follow-up actions.", tone: "good", outcome: "The incident closes professionally. Leadership understands the risk and the team has clear next steps.", score: 32, risk: -10, evidence: 10, loss: 10000 },
-          { label: "Say only 'it was patched'", desc: "Close the ticket with minimal notes and no scope explanation.", tone: "bad", outcome: "The bug is closed, but the organization did not learn. Audit and legal questions remain unanswered.", score: -20, risk: 12, evidence: -8, loss: 180000 },
-          { label: "Blame the developer", desc: "Frame it as a personal mistake instead of a process failure.", tone: "bad", outcome: "Reporting culture gets worse. Next time, people may hide problems instead of escalating them.", score: -24, risk: 18, evidence: 0, loss: 220000 },
-          { label: "Create a web-exploit runbook", desc: "Document escalation, evidence, containment, patching, and communication steps.", tone: "good", outcome: "Future response becomes faster, clearer, and less dependent on one person remembering the process.", score: 26, risk: -12, evidence: 8, loss: 14000 }
-        ]
-      }
-    ];
 
     const state = {
+      scenarioId: "sql-injection",
+      scenarioTitle: "SQL Injection Data Exposure",
+      scenarioStarted: false,
+      difficulty: "Intermediate",
+      scenarioSeed: "sql-injection-2026-0812",
+      playerKnowledge: { initialFacts: [], unknowns: [] },
+      runtimeHypotheses: [],
+      runtimeIocs: [],
+      runtimeAssets: [],
+      runtimeServices: [],
+      runtimeTasks: [],
+      hypothesisOverrides: {},
+      siemQuery: "search src_ip=\"198.51.100.24\"",
+      siemResults: null,
+      selectedSiemEventId: null,
+      evidenceRecords: {},
+      customHypotheses: [],
+      notificationHistory: [],
       phase: 0,
       selected: false,
       activeTab: "",
@@ -303,6 +179,9 @@
       socCommandRun: $("socCommandRun"),
       objectiveTitle: $("objectiveTitle"),
       objectiveText: $("objectiveText"),
+      missionBar: $("missionBar"),
+      missionJourney: $("missionJourney"),
+      missionSteps: $("missionSteps"),
       objectiveActions: $("objectiveActions"),
       ctfToggle: $("ctfToggle"),
       evidenceLogRows: $("evidenceLogRows"),
@@ -398,7 +277,27 @@
       contextMenu: $("contextMenu"),
       recentActions: $("recentActions"),
       pauseSimulationBtn: $("pauseSimulationBtn"),
+      saveExerciseBtn: $("saveExerciseBtn"),
+      resumeExerciseBtn: $("resumeExerciseBtn"),
       demoSpeedSelect: $("demoSpeedSelect"),
+      scenarioCatalog: $("scenarioCatalog"),
+      scenarioDifficulty: $("scenarioDifficulty"),
+      scenarioNavBtn: $("scenarioNavBtn"),
+      siemQueryForm: $("siemQueryForm"),
+      siemQueryInput: $("siemQueryInput"),
+      siemTelemetryCount: $("siemTelemetryCount"),
+      queryExamples: $("queryExamples"),
+      siemSummary: $("siemSummary"),
+      siemTable: $("siemTable"),
+      hypothesisGrid: $("hypothesisGrid"),
+      knowledgeBadge: $("knowledgeBadge"),
+      newHypothesisTitle: $("newHypothesisTitle"),
+      addHypothesisBtn: $("addHypothesisBtn"),
+      assetScenarioBadge: $("assetScenarioBadge"),
+      serviceHealthGrid: $("serviceHealthGrid"),
+      containmentActionGrid: $("containmentActionGrid"),
+      assetStateGrid: $("assetStateGrid"),
+      incidentTaskList: $("incidentTaskList"),
       toolChain: $("toolChain"),
       viewButtons: $("viewButtons"),
       nodeInspector: $("nodeInspector"),
@@ -433,7 +332,7 @@
     ];
 
     const flowNames = ["Detect", "Scope", "Contain", "Recover", "Report"];
-    const attackerStages = ["RECON", "INITIAL ACCESS", "EXPLOITATION", "DATA ACCESS", "CONTAINMENT", "REMEDIATION", "RECOVERY", "CLOSED"];
+    const attackerStages = ["RECON", "RECONNAISSANCE", "INITIAL ACCESS", "EXECUTION", "PERSISTENCE", "PRIVILEGE ESCALATION", "DEFENSE EVASION", "CREDENTIAL ACCESS", "DISCOVERY", "LATERAL MOVEMENT", "COLLECTION", "COMMAND AND CONTROL", "EXFILTRATION", "IMPACT", "EXPLOITATION", "DATA ACCESS", "CONTAINMENT", "REMEDIATION", "RECOVERY", "CLOSED"];
 
     const evidenceGameRows = [
       { id: "E-001", source: "HTTP", suspicious: false, confidence: "Low", ip: "198.51.100.24", time: "09:10:21", sourceHost: "web-prod-01", text: "09:10:21 GET /customers?id=12 200", details: "Normal customer lookup. Useful as baseline but not proof of exploitation." },
@@ -565,33 +464,44 @@
     const roleAccess = {
       "SOC Analyst": {
         home: "warroom",
-        pages: ["warroom", "wafalert", "inbox", "evidence", "ai", "approvals", "reportbuilder"],
-        modules: ["Dashboard", "WAF Alert", "SOC Inbox", "Evidence Center", "AI Copilot", "Approvals", "Report Builder"],
+        pages: ["scenarios", "warroom", "wafalert", "attackmap", "terminal", "inbox", "siem", "hypotheses", "assets", "evidence", "ai", "approvals", "reportbuilder"],
+        modules: ["Scenarios", "Dashboard", "WAF Alert", "Attack Map", "SOC Terminal", "SOC Inbox", "Mini SIEM", "Hypotheses", "Assets", "Evidence Center", "AI Copilot", "Approvals", "Report Builder"],
         console: ["access granted: SIEM, WAF, HTTP logs", "primary mission: validate alert and preserve evidence", "restricted: legal notification authority"]
       },
       "Incident Commander": {
         home: "warroom",
-        pages: ["warroom", "inbox", "comms", "approvals", "ai", "reportbuilder"],
-        modules: ["Dashboard", "Incident Updates", "Crisis Comms", "Approvals", "AI Command Advisor", "Executive Report"],
+        pages: ["scenarios", "warroom", "inbox", "hypotheses", "assets", "comms", "approvals", "ai", "reportbuilder"],
+        modules: ["Scenarios", "Dashboard", "Incident Updates", "Hypotheses", "Assets", "Crisis Comms", "Approvals", "AI Command Advisor", "Executive Report"],
         console: ["access granted: status board, comms, business impact", "primary mission: coordinate owners and decisions", "restricted: raw credential material"]
       },
       "AppSec Engineer": {
         home: "warroom",
-        pages: ["warroom", "appsec", "evidence", "ai", "reportbuilder"],
-        modules: ["Dashboard", "AppSec Workspace", "AppSec Evidence", "AI AppSec Assistant", "Remediation Report"],
+        pages: ["scenarios", "warroom", "appsec", "siem", "hypotheses", "assets", "evidence", "ai", "reportbuilder"],
+        modules: ["Scenarios", "Dashboard", "AppSec Workspace", "Mini SIEM", "Hypotheses", "Assets", "AppSec Evidence", "AI AppSec Assistant", "Remediation Report"],
         console: ["access granted: code trace, reproduction lab, patch pipeline, regression tests", "primary mission: reproduce, confirm root cause, remediate, and request deployment", "restricted: incident declaration, legal notification, executive containment authority"]
       },
       "Legal/Compliance": {
         home: "warroom",
-        pages: ["warroom", "legal", "comms", "evidence", "ai", "reportbuilder"],
-        modules: ["Dashboard", "Legal Assessment", "Communications Approval", "Compliance Evidence", "AI Legal Assistant", "Compliance Report"],
+        pages: ["scenarios", "warroom", "legal", "hypotheses", "assets", "comms", "evidence", "ai", "reportbuilder"],
+        modules: ["Scenarios", "Dashboard", "Legal Assessment", "Hypotheses", "Assets", "Communications Approval", "Compliance Evidence", "AI Legal Assistant", "Compliance Report"],
         console: ["access granted: incident facts, data categories, communication drafts", "primary mission: assess notification duties and document legal decision", "restricted: raw exploit tooling and production remediation"]
       }
     };
 
+    const EXERCISE_SAVE_KEY = "incident-response-simulator-exercise";
+    // Saved exercises are kept per signed-in account, so two people on one browser never mix.
+    function exerciseKey() {
+      const uid = window.SimAuth && window.SimAuth.user ? window.SimAuth.user.uid : "guest";
+      return `${EXERCISE_SAVE_KEY}:${uid}`;
+    }
+    const simulationTools = window.IRSimulation || {};
+    let scenarioRuntime = null;
+    let scenarioCatalog = simulationTools.catalog || [];
+
     function saveSession(account) {
       try {
-        window.localStorage.setItem(SESSION_KEY, JSON.stringify({ username: account.username }));
+        const uid = window.SimAuth && window.SimAuth.user ? window.SimAuth.user.uid : null;
+        window.localStorage.setItem(SESSION_KEY, JSON.stringify({ username: account.username, uid }));
       } catch (error) {
         // Training still works if storage is unavailable.
       }
@@ -609,7 +519,12 @@
       try {
         const saved = JSON.parse(window.localStorage.getItem(SESSION_KEY) || "null");
         const account = saved?.username ? demoAccounts[saved.username] : null;
-        if (!account) return;
+        // Only reopen a role that this same signed-in account picked; anyone else chooses again.
+        const uid = window.SimAuth && window.SimAuth.user ? window.SimAuth.user.uid : null;
+        if (!account || !uid || saved.uid !== uid) {
+          clearSavedSession();
+          return;
+        }
         state.user = account;
         state.role = account.role;
         state.loggedIn = true;
@@ -712,6 +627,509 @@
       renderRecentActions();
     }
 
+    function escapeHtml(value) {
+      return simulationTools.escapeHTML ? simulationTools.escapeHTML(value) : String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        "\"": "&quot;",
+        "'": "&#39;"
+      })[char]);
+    }
+
+    function currentScenario() {
+      return scenarioCatalog.find(item => item.id === state.scenarioId) || scenarioCatalog[0] || null;
+    }
+
+    function initializeScenarioRuntime(snapshot = null) {
+      if (!simulationTools.createRuntime) return;
+      scenarioRuntime = simulationTools.createRuntime(state.scenarioId, {
+        difficulty: state.difficulty,
+        seed: state.scenarioSeed,
+        snapshot
+      });
+      syncRuntimeState();
+    }
+
+    function syncRuntimeState() {
+      if (!scenarioRuntime) return null;
+      const publicState = scenarioRuntime.getPublicState(state.collectedEvidence);
+      state.scenarioTitle = publicState.scenario.title;
+      state.playerKnowledge = publicState.playerKnowledge;
+      state.runtimeHypotheses = publicState.hypotheses;
+      state.runtimeIocs = publicState.iocs;
+      state.runtimeAssets = publicState.assets;
+      state.runtimeServices = publicState.services;
+      state.runtimeTasks = publicState.tasks;
+      state.evidenceRecords = { ...state.evidenceRecords, ...publicState.evidenceRecords };
+      if (publicState.services.length) {
+        const lowestHealth = Math.min(...publicState.services.map(item => Number(item.health ?? 100)));
+        state.serviceHealth = clamp(Math.min(state.serviceHealth, lowestHealth), 0, 100);
+      }
+      return publicState;
+    }
+
+    function scenarioIntroText() {
+      const scenario = currentScenario();
+      if (!scenario) return "Select a scenario to begin the exercise.";
+      return `${scenario.title}. Difficulty: ${state.difficulty}. Status: ${state.scenarioStarted ? "ACTIVE" : "NOT STARTED"}.`;
+    }
+
+    function renderScenarioSelection() {
+      if (!els.scenarioCatalog) return;
+      if (els.scenarioDifficulty) els.scenarioDifficulty.value = state.difficulty;
+      const modes = simulationTools.difficultyModes || {};
+      const mode = modes[state.difficulty] || modes.Intermediate || {};
+      const roleScenarios = state.loggedIn
+        ? scenarioCatalog.filter(scenario => (scenario.availableRoles || []).includes(state.role))
+        : scenarioCatalog;
+      els.scenarioCatalog.innerHTML = roleScenarios.map(scenario => {
+        const active = state.scenarioId === scenario.id && state.scenarioStarted;
+        const rolesText = (scenario.availableRoles || []).join(", ");
+        return `<article class="scenario-card ${active ? "active" : ""} ${scenario.referenceImplementation ? "reference" : "draft"}">
+          <div class="scenario-intro">
+            <p class="scenario-status">${scenario.referenceImplementation ? "Reference implementation" : "Scenario seed"}</p>
+            <h3>${escapeHtml(scenario.title)}</h3>
+            <p class="small">${escapeHtml(scenario.description)}</p>
+          </div>
+          <dl class="scenario-facts">
+            <div><dt>Category</dt><dd>${escapeHtml(scenario.category)}</dd></div>
+            <div><dt>Difficulty</dt><dd>${escapeHtml(scenario.difficulty)}</dd></div>
+            <div><dt>Complexity</dt><dd>${escapeHtml(scenario.complexity || "guided exercise")}</dd></div>
+            <div><dt>Environment</dt><dd>${escapeHtml(scenario.environment)}</dd></div>
+            <div class="scenario-facts-wide"><dt>Roles</dt><dd>${escapeHtml(rolesText)}</dd></div>
+          </dl>
+          <div class="actions scenario-actions">
+            ${scenario.referenceImplementation
+              ? `<button class="btn primary" type="button" data-start-scenario="${escapeHtml(scenario.id)}">${active ? "Restart Exercise" : "Start Exercise"}</button>`
+              : `<button class="btn" type="button" disabled>Coming soon</button>`}
+            <button class="btn" type="button" data-preview-scenario="${escapeHtml(scenario.id)}">Preview briefing</button>
+          </div>
+        </article>`;
+      }).join("");
+      els.scenarioCatalog.insertAdjacentHTML("afterbegin", `<div class="scenario-card difficulty-card">
+        <div class="scenario-intro">
+          <h3>Difficulty behavior: ${escapeHtml(state.difficulty)}</h3>
+        <p class="small">${state.difficulty === "Beginner" ? "Direct hints, fewer false positives, and more complete logs." : state.difficulty === "Intermediate" ? "Contextual hints and moderate noise across WAF, IAM, DB, and support sources." : state.difficulty === "Advanced" ? "Minimal hints, incomplete logs, more competing alerts, and faster attacker pressure." : "No direct hints, misleading indicators, log gaps, clock skew, and anti-forensics."}</p>
+        </div>
+        <dl class="scenario-facts">
+          <div><dt>Hints</dt><dd>${escapeHtml(mode.hints || "contextual")}</dd></div>
+          <div><dt>False positives</dt><dd>${Math.round((mode.falsePositiveRate || 0) * 100)}%</dd></div>
+          <div><dt>Log completeness</dt><dd>${Math.round((mode.logCompleteness || 0) * 100)}%</dd></div>
+          <div><dt>Attacker pressure</dt><dd>${mode.attackerPressure || 1}x</dd></div>
+        </dl>
+      </div>`);
+      els.scenarioCatalog.querySelectorAll("[data-start-scenario]").forEach(button => {
+        button.addEventListener("click", () => startScenario(button.dataset.startScenario));
+      });
+      els.scenarioCatalog.querySelectorAll("[data-preview-scenario]").forEach(button => {
+        button.addEventListener("click", () => previewScenario(button.dataset.previewScenario));
+      });
+    }
+
+    function startScenario(id) {
+      const scenario = scenarioCatalog.find(item => item.id === id) || scenarioCatalog[0];
+      if (!scenario) return;
+      if (!scenario.referenceImplementation) {
+        toast("Scenario seed", "This scenario is still a seed and can't be started yet.", "bad");
+        return;
+      }
+      state.scenarioId = scenario.id;
+      state.scenarioTitle = scenario.title;
+      state.difficulty = els.scenarioDifficulty ? els.scenarioDifficulty.value : (scenario.difficulty || "Intermediate");
+      state.scenarioSeed = scenario.seed || `${scenario.id}-seed`;
+      state.scenarioStarted = true;
+      initializeScenarioRuntime();
+      restart();
+      state.scenarioStarted = true;
+      renderLogin();
+      showPage(roleAccess[state.role].home);
+      logAction(`Started scenario: ${scenario.title} (${state.difficulty})`, "Exercise Control");
+      toast("Exercise started", `${scenario.title} is active at ${state.difficulty} difficulty.`);
+      if (state.user) openRoleBriefing(state.user);
+    }
+
+    function previewScenario(id) {
+      const scenario = scenarioCatalog.find(item => item.id === id);
+      if (!scenario) return;
+      openDrawer("Scenario Briefing", `<div class="report-section"><strong>${escapeHtml(scenario.title)}</strong><span>${escapeHtml(scenario.description)}</span></div>
+        <div class="report-section"><strong>Category</strong><span>${escapeHtml(scenario.category)}</span></div>
+        <div class="report-section"><strong>Environment</strong><span>${escapeHtml(scenario.environment)}</span></div>
+        <div class="report-section"><strong>Available roles</strong><span>${escapeHtml((scenario.availableRoles || []).join(", "))}</span></div>
+        <div class="report-section"><strong>Ground truth</strong><span>Hidden from responder interface. Available only to the simulation engine and instructor/debug paths.</span></div>`);
+    }
+
+    function renderSiem() {
+      if (!els.siemTable || !scenarioRuntime) return;
+      if (els.siemQueryInput) els.siemQueryInput.value = state.siemQuery;
+      if (!state.siemResults) state.siemResults = scenarioRuntime.queryTelemetry(state.siemQuery);
+      const publicState = syncRuntimeState();
+      if (els.siemTelemetryCount) {
+        const count = scenarioRuntime.getTelemetryCount ? scenarioRuntime.getTelemetryCount() : 0;
+        els.siemTelemetryCount.textContent = `${count.toLocaleString()} synthetic events`;
+      }
+      if (els.queryExamples) {
+        const examples = [
+          "search src_ip=\"198.51.100.24\"",
+          "WAFLogs | where SourceIP == \"198.51.100.24\" | sort timestamp asc",
+          "DatabaseLogs | where table == \"users\" | where records_read > 100",
+          "AuthLogs | where username == \"admin\"",
+          "HTTPLogs | where session_id == \"sess-a91f\" | project timestamp,src_ip,uri,status_code,bytes_received"
+        ];
+        els.queryExamples.innerHTML = examples.map(query => `<button class="query-chip" type="button" data-query-example="${escapeHtml(query)}">${escapeHtml(query)}</button>`).join("");
+        els.queryExamples.querySelectorAll("[data-query-example]").forEach(button => button.addEventListener("click", () => {
+          state.siemQuery = button.dataset.queryExample;
+          runSiemQuery(state.siemQuery);
+        }));
+      }
+      const result = state.siemResults;
+      const discoveries = result.discoveries?.length ? result.discoveries.map(item => `<div class="knowledge-item">${escapeHtml(item)}</div>`).join("") : `<div class="knowledge-item">No new discoveries. Broaden the query or pivot on source, user, host, or session.</div>`;
+      if (els.siemSummary) {
+        els.siemSummary.innerHTML = `<div class="scenario-meta">
+          <span class="meta-chip"><b>Query</b><br>${escapeHtml(result.query || state.siemQuery)}</span>
+          <span class="meta-chip"><b>Matches</b><br>${Number(result.total || 0).toLocaleString()}</span>
+          <span class="meta-chip"><b>Displayed</b><br>${Number(result.rows?.length || 0).toLocaleString()}</span>
+          <span class="meta-chip"><b>Difficulty hint</b><br>${escapeHtml(result.hint || "No direct hint at this difficulty.")}</span>
+        </div>${discoveries}`;
+      }
+      if (result.aggregate) {
+        els.siemTable.innerHTML = `<thead><tr><th>Value</th><th>Count</th></tr></thead><tbody>${result.aggregate.map(row => `<tr><td>${escapeHtml(row.value)}</td><td>${row.count}</td></tr>`).join("")}</tbody>`;
+        return;
+      }
+      const fields = result.fields || ["timestamp", "source", "hostname", "src_ip", "username", "event_type", "action", "severity", "summary"];
+      els.siemTable.innerHTML = `<thead><tr>${fields.map(field => `<th>${escapeHtml(field)}</th>`).join("")}<th>Actions</th></tr></thead>
+        <tbody>${(result.rows || []).map(row => `<tr>
+          ${fields.map(field => `<td>${formatSiemCell(row, field)}</td>`).join("")}
+          <td>${row.evidenceId ? `<button class="btn" type="button" data-siem-evidence="${escapeHtml(row.evidenceId)}">Collect ${escapeHtml(row.evidenceId)}</button>` : `<button class="btn ghost" type="button" data-siem-event="${escapeHtml(row.event_id)}">Inspect</button>`}</td>
+        </tr>`).join("")}</tbody>`;
+      els.siemTable.querySelectorAll("[data-pivot-field]").forEach(button => button.addEventListener("click", () => pivotSiem(button.dataset.pivotField, button.dataset.pivotValue)));
+      els.siemTable.querySelectorAll("[data-siem-evidence]").forEach(button => button.addEventListener("click", () => collectEvidence(button.dataset.siemEvidence)));
+      els.siemTable.querySelectorAll("[data-siem-event]").forEach(button => button.addEventListener("click", () => inspectSiemEvent(button.dataset.siemEvent)));
+      renderHypotheses();
+      renderAssetsAndTasks();
+      if (publicState) renderObjective();
+    }
+
+    function formatSiemCell(row, field) {
+      const value = row[field] ?? row[field.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)] ?? "";
+      const pivotable = ["src_ip", "username", "hostname", "session_id", "uri"].includes(field) && value && value !== "n/a";
+      if (!pivotable) return escapeHtml(field === "timestamp" && value ? value.replace("2026-08-25T", "").replace(".000Z", "Z") : value);
+      return `<button class="pivot-link" type="button" data-pivot-field="${escapeHtml(field)}" data-pivot-value="${escapeHtml(value)}">${escapeHtml(value)}</button>`;
+    }
+
+    function runSiemQuery(raw) {
+      if (!scenarioRuntime) return;
+      const query = String(raw || "").trim();
+      if (!query) return;
+      state.siemQuery = query;
+      state.siemResults = scenarioRuntime.queryTelemetry(query);
+      const output = scenarioRuntime.formatTerminalResult(state.siemResults);
+      state.terminalLines.push(`SIEM query completed: ${state.siemResults.total} matches`);
+      state.terminalLines.push(output.split("\n").slice(0, 6).join("\n"));
+      state.evidence = clamp(state.evidence + Math.min(6, state.siemResults.discoveries.length * 2), 0, 100);
+      if (state.siemResults.discoveries.length) {
+        state.attackerHold = Math.max(state.attackerHold, 20);
+        logAction(`SIEM discovery: ${state.siemResults.discoveries[0]}`);
+        toast("SIEM discovery", state.siemResults.discoveries[0]);
+      }
+      syncRuntimeState();
+      renderTerminal();
+      renderSiem();
+      renderMetrics();
+      renderHypotheses();
+      renderReportBuilder();
+    }
+
+    function pivotSiem(field, value) {
+      const query = `search ${field}="${value}"`;
+      state.siemQuery = query;
+      runSiemQuery(query);
+    }
+
+    function inspectSiemEvent(eventId) {
+      const row = state.siemResults?.rows?.find(item => item.event_id === eventId);
+      if (!row) return;
+      openDrawer("SIEM Event", `<div class="report-section"><strong>${escapeHtml(row.event_id)}</strong><span>${escapeHtml(row.summary || row.event_type)}</span></div>
+        <div class="report-section"><strong>Source</strong><span>${escapeHtml(row.source)} / ${escapeHtml(row.hostname)}</span></div>
+        <div class="report-section"><strong>Pivot values</strong><span>src_ip=${escapeHtml(row.src_ip || "")} | username=${escapeHtml(row.username || "")} | session=${escapeHtml(row.session_id || "")}</span></div>
+        <div class="report-section"><strong>Raw</strong><span>${escapeHtml(JSON.stringify(row, null, 2))}</span></div>`);
+    }
+
+    function renderHypotheses() {
+      if (!els.hypothesisGrid) return;
+      syncRuntimeState();
+      const collectedIds = Object.keys(state.collectedEvidence);
+      const runtimeHypotheses = scenarioRuntime ? scenarioRuntime.evaluateHypotheses(state.collectedEvidence) : [];
+      const custom = state.customHypotheses.map(item => ({
+        ...item,
+        calculatedConfidence: Math.max(5, Math.min(80, collectedIds.length * 12)),
+        suggestedState: collectedIds.length >= 3 ? "Likely" : "Needs More Evidence",
+        attachedEvidence: collectedIds
+      }));
+      const hypotheses = runtimeHypotheses.concat(custom);
+      if (els.knowledgeBadge) els.knowledgeBadge.textContent = `${state.playerKnowledge.initialFacts.length} known facts / ${state.playerKnowledge.unknowns.length} unknowns`;
+      els.hypothesisGrid.innerHTML = hypotheses.map(hypothesis => {
+        const currentStatus = state.hypothesisOverrides[hypothesis.id] || hypothesis.status || hypothesis.suggestedState;
+        const statusClass = currentStatus.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+        const evidence = hypothesis.attachedEvidence?.length ? hypothesis.attachedEvidence.join(", ") : "No evidence attached";
+        const contradictions = hypothesis.contradictions?.length ? hypothesis.contradictions.join("; ") : "None documented";
+        return `<article class="hypothesis-card ${statusClass}">
+          <div>
+            <span class="status-badge ${statusClass}">${escapeHtml(currentStatus)}</span>
+            <h3>${escapeHtml(hypothesis.title)}</h3>
+          </div>
+          <div class="confidence-meter" aria-label="Confidence ${hypothesis.calculatedConfidence}%"><span style="width:${hypothesis.calculatedConfidence}%"></span></div>
+          <span class="small"><strong>Calculated confidence:</strong> ${hypothesis.calculatedConfidence}% | Suggested: ${escapeHtml(hypothesis.suggestedState)}</span>
+          <span class="small"><strong>Supporting evidence:</strong> ${escapeHtml(evidence)}</span>
+          <span class="small"><strong>Contradictions:</strong> ${escapeHtml(contradictions)}</span>
+          <select data-hypothesis-status="${escapeHtml(hypothesis.id)}" aria-label="Set hypothesis status">
+            ${["Confirmed", "Likely", "Possible", "Unlikely", "Rejected", "Needs More Evidence"].map(status => `<option value="${status}" ${status === currentStatus ? "selected" : ""}>${status}</option>`).join("")}
+          </select>
+        </article>`;
+      }).join("");
+      els.hypothesisGrid.querySelectorAll("[data-hypothesis-status]").forEach(select => select.addEventListener("change", () => {
+        state.hypothesisOverrides[select.dataset.hypothesisStatus] = select.value;
+        logAction(`Hypothesis updated: ${select.dataset.hypothesisStatus} -> ${select.value}`);
+        renderHypotheses();
+        renderReportBuilder();
+      }));
+    }
+
+    function addCustomHypothesis() {
+      const title = (els.newHypothesisTitle?.value || "").trim();
+      if (title.length < 8) {
+        toast("Hypothesis too short", "Add a specific statement responders can prove or reject.", "bad");
+        return;
+      }
+      const id = `HYP-CUSTOM-${String(state.customHypotheses.length + 1).padStart(2, "0")}`;
+      state.customHypotheses.push({ id, title, status: "Needs More Evidence", baseConfidence: 12, supportingEvidence: [], confirmingEvidence: [], contradictions: [] });
+      els.newHypothesisTitle.value = "";
+      logAction(`Created hypothesis: ${title}`);
+      renderHypotheses();
+    }
+
+    function renderAssetsAndTasks() {
+      if (!els.assetStateGrid) return;
+      syncRuntimeState();
+      if (els.assetScenarioBadge) els.assetScenarioBadge.textContent = scenarioIntroText();
+      els.serviceHealthGrid.innerHTML = state.runtimeServices.map(service => `<div class="service-row">
+        <b>${escapeHtml(service.name)}</b>
+        <span class="status-badge ${String(service.status || "").toLowerCase().replace(/[^a-z0-9]+/g, "-")}">${escapeHtml(service.status)}</span>
+        <span class="small">Business impact: ${escapeHtml(service.businessImpact || "Unknown")} | Health: ${Number(service.health ?? 100)}%</span>
+        <div class="service-bar"><span style="width:${Number(service.health ?? 100)}%"></span></div>
+      </div>`).join("");
+      els.containmentActionGrid.innerHTML = [
+        ["waf_block", "Deploy scoped WAF block", "Stops known SQLi pattern with limited availability impact."],
+        ["block_ip", "Block current source IP", "Fast but incomplete; attacker may switch infrastructure."],
+        ["rotate_db_credential", "Rotate DB credential", "Cuts replay path; can break portal if app secret is not updated."],
+        ["isolate_asset", "Isolate customer portal", "Strong containment, high business impact and reduced live visibility."]
+      ].map(action => `<button class="tool-step" type="button" data-runtime-action="${action[0]}"><b>${action[1]}</b><p>${action[2]}</p></button>`).join("");
+      els.containmentActionGrid.querySelectorAll("[data-runtime-action]").forEach(button => button.addEventListener("click", () => applyRuntimeAction(button.dataset.runtimeAction)));
+      els.assetStateGrid.innerHTML = state.runtimeAssets.map(asset => `<article class="asset-state-card">
+        <span class="status-badge">${escapeHtml(asset.criticality || "UNKNOWN")}</span>
+        <h3>${escapeHtml(asset.name || asset.id)}</h3>
+        <span class="small"><strong>Type:</strong> ${escapeHtml(asset.type)}</span>
+        <span class="small"><strong>Operational:</strong> ${escapeHtml(asset.operationalStatus)} | <strong>Security:</strong> ${escapeHtml(asset.securityState)}</span>
+        <span class="small"><strong>Isolation:</strong> ${escapeHtml(asset.isolation)} | <strong>Logging:</strong> ${escapeHtml(asset.logging)}</span>
+        <span class="small"><strong>Active sessions:</strong> ${Number(asset.activeSessions || 0).toLocaleString()}</span>
+      </article>`).join("");
+      els.incidentTaskList.innerHTML = state.runtimeTasks.map(task => `<div class="task-row">
+        <span><b>${escapeHtml(task.id)} ${escapeHtml(task.title)}</b><br><span class="small">Owner: ${escapeHtml(task.owner)} | Priority: ${escapeHtml(task.priority)} | Phase: ${escapeHtml(task.phase)}</span></span>
+        <span class="status-badge ${String(task.status || "").toLowerCase()}">${escapeHtml(task.status)}</span>
+        <div class="task-actions">
+          ${["Pending", "Active", "Blocked", "Done", "Cancelled"].map(status => `<button class="btn ghost" type="button" data-task-status="${escapeHtml(task.id)}:${status}">${status}</button>`).join("")}
+        </div>
+      </div>`).join("");
+      els.incidentTaskList.querySelectorAll("[data-task-status]").forEach(button => button.addEventListener("click", () => {
+        const [taskId, status] = button.dataset.taskStatus.split(":");
+        if (scenarioRuntime) scenarioRuntime.updateTask(taskId, status, state.user ? state.user.name : state.role);
+        logAction(`Task ${taskId} set to ${status}`);
+        renderAssetsAndTasks();
+      }));
+    }
+
+    function applyRuntimeAction(action) {
+      if (!scenarioRuntime) return;
+      let runtimeEvents = [];
+      if (action === "waf_block") {
+        runtimeEvents = scenarioRuntime.recordDefenderAction("waf_block");
+        state.risk = clamp(state.risk - 12, 0, 100);
+        state.appliedRecs.contain = true;
+        state.containmentTime = state.elapsedSeconds;
+      }
+      if (action === "block_ip") {
+        runtimeEvents = scenarioRuntime.recordDefenderAction("block_ip", { ip: "198.51.100.24" });
+        state.risk = clamp(state.risk - 4, 0, 100);
+        state.attackerProgress = clamp(state.attackerProgress + 8, 0, 100);
+      }
+      if (action === "rotate_db_credential") {
+        runtimeEvents = scenarioRuntime.recordDefenderAction("rotate_db_credential", { appSecretUpdated: false });
+        state.risk = clamp(state.risk - 8, 0, 100);
+        state.serviceHealth = clamp(state.serviceHealth - 18, 0, 100);
+        state.loss += 18000;
+      }
+      if (action === "isolate_asset") {
+        runtimeEvents = scenarioRuntime.recordDefenderAction("isolate_asset", { assetId: "customer-portal-prod" });
+        state.risk = clamp(state.risk - 22, 0, 100);
+        state.serviceHealth = clamp(state.serviceHealth - 45, 0, 100);
+        state.loss += 85000;
+        state.containmentTime = state.elapsedSeconds;
+      }
+      runtimeEvents.forEach(applyRuntimeEvent);
+      logAction(`Containment action executed: ${action}`);
+      syncRuntimeState();
+      renderAssetsAndTasks();
+      renderMetrics();
+      renderReportBuilder();
+    }
+
+    function applyRuntimeEvent(event) {
+      if (!event) return;
+      state.notificationHistory.push({ ...event, time: incidentTime() });
+      logAction(event.message || event.title, "Attacker Engine");
+      toast(event.title || "Simulation event", event.message || "Scenario state changed.", event.severity === "LOW" ? "good" : "bad");
+    }
+
+    let lastCloudSaveAt = 0;
+
+    function saveExerciseState(showToast = true, toCloud = true) {
+      const payload = {
+        savedAt: new Date().toISOString(),
+        state: {
+          scenarioId: state.scenarioId,
+          scenarioTitle: state.scenarioTitle,
+          scenarioStarted: state.scenarioStarted,
+          difficulty: state.difficulty,
+          scenarioSeed: state.scenarioSeed,
+          phase: state.phase,
+          selected: state.selected,
+          activeTab: state.activeTab,
+          checks: state.checks,
+          appliedRecs: state.appliedRecs,
+          role: state.role,
+          wafAlertOpened: state.wafAlertOpened,
+          answeredMessages: state.answeredMessages,
+          selectedEvidence: state.selectedEvidence,
+          collectedEvidence: state.collectedEvidence,
+          evidenceRecords: state.evidenceRecords,
+          hypothesisOverrides: state.hypothesisOverrides,
+          customHypotheses: state.customHypotheses,
+          approvals: state.approvals,
+          patchTested: state.patchTested,
+          patchDeployed: state.patchDeployed,
+          inboxStatuses: state.inboxStatuses,
+          objectiveStep: state.objectiveStep,
+          reportReadiness: state.reportReadiness,
+          attackerProgress: state.attackerProgress,
+          serviceHealth: state.serviceHealth,
+          detectedTime: state.detectedTime,
+          containmentTime: state.containmentTime,
+          elapsedSeconds: state.elapsedSeconds,
+          recordsExposed: state.recordsExposed,
+          incidentClock: state.incidentClock,
+          handoffs: state.handoffs,
+          handoffViews: state.handoffViews,
+          injectsSeen: state.injectsSeen,
+          terminalLines: state.terminalLines,
+          score: state.score,
+          risk: state.risk,
+          evidence: state.evidence,
+          loss: state.loss,
+          history: state.history,
+          actionTimeline: state.actionTimeline,
+          evidenceNotes: state.evidenceNotes,
+          commanderAccepted: state.commanderAccepted,
+          commandDecision: state.commandDecision,
+          commandComms: state.commandComms,
+          appsecHandoffAccepted: state.appsecHandoffAccepted,
+          appsecBaselineRun: state.appsecBaselineRun,
+          appsecExploitReproduced: state.appsecExploitReproduced,
+          appsecTraceInspected: state.appsecTraceInspected,
+          appsecRootCauseConfirmed: state.appsecRootCauseConfirmed,
+          appsecPatchApplied: state.appsecPatchApplied,
+          appsecDeploymentRequested: state.appsecDeploymentRequested,
+          legalHandoffAccepted: state.legalHandoffAccepted,
+          legalDataClasses: state.legalDataClasses,
+          legalExposureSaved: state.legalExposureSaved,
+          legalDecisionRecorded: state.legalDecisionRecorded,
+          legalComms: state.legalComms,
+          paused: state.paused
+        },
+        runtime: scenarioRuntime ? scenarioRuntime.serialize() : null
+      };
+      try {
+        window.localStorage.setItem(exerciseKey(), JSON.stringify(payload));
+      } catch (error) {
+        // The account copy below still works without browser storage.
+      }
+      updateResumeButton();
+      const authApi = window.SimAuth;
+      if (authApi && authApi.user && toCloud) {
+        lastCloudSaveAt = Date.now();
+        authApi.saveProgress(payload)
+          .then(() => { if (showToast) toast("Exercise saved", "Progress saved to your account."); })
+          .catch(() => { if (showToast) toast("Saved on this device only", "Your account copy couldn't be saved. Try again in a moment.", "bad"); });
+      } else if (showToast) {
+        toast("Exercise saved", "Progress saved in this browser.");
+      }
+    }
+
+    function updateResumeButton() {
+      if (!els.resumeExerciseBtn) return;
+      let hasSave = Boolean(window.SimAuth && window.SimAuth.user);
+      try { hasSave = hasSave || Boolean(window.localStorage.getItem(exerciseKey())); } catch (error) { /* keep account state */ }
+      els.resumeExerciseBtn.hidden = !hasSave;
+    }
+
+    async function resumeExerciseState() {
+      let payload = null;
+      let source = "this browser";
+      const authApi = window.SimAuth;
+      if (authApi && authApi.user) {
+        try {
+          payload = await authApi.loadProgress();
+          if (payload) source = "your account";
+        } catch (error) {
+          toast("Couldn't reach your account", "Trying the copy saved in this browser.", "bad");
+        }
+      }
+      try {
+        if (!payload) payload = JSON.parse(window.localStorage.getItem(exerciseKey()) || "null");
+      } catch (error) {
+        payload = null;
+      }
+      applySavedExercise(payload, source);
+    }
+
+    function applySavedExercise(payload, source, quiet = false) {
+      try {
+        if (!payload?.state) {
+          toast("No saved exercise", "Start and save an exercise first.", "bad");
+          return;
+        }
+        Object.assign(state, payload.state);
+        state.paused = Boolean(payload.state.paused);
+        if (els.pauseSimulationBtn) els.pauseSimulationBtn.textContent = state.paused ? "Resume simulation" : "Pause simulation";
+        initializeScenarioRuntime(payload.runtime);
+        state.scenarioStarted = true;
+        renderLogin();
+        renderPhase();
+        renderScenarioSelection();
+        renderSiem();
+        renderHypotheses();
+        renderAssetsAndTasks();
+        renderSocInbox();
+        renderEvidenceGame();
+        renderReportBuilder();
+        if (quiet) return true;
+        showPage(state.scenarioStarted ? roleAccess[state.role].home : "scenarios");
+        toast("Exercise resumed", `${state.scenarioTitle} restored from ${source}.`);
+        return true;
+      } catch (error) {
+        toast("Resume failed", "Saved exercise could not be parsed.", "bad");
+      }
+    }
+
     function socValidated() {
       return state.inboxStatuses.waf === "INVESTIGATING" || state.inboxStatuses.waf === "ESCALATED" || Boolean(state.collectedEvidence["E-003"] || state.collectedEvidence["E-004"]);
     }
@@ -804,6 +1222,10 @@
     }
 
     function workflowAttackStage() {
+      if (scenarioRuntime) {
+        const runtimeStage = scenarioRuntime.getPublicState(state.collectedEvidence).attacker?.stage;
+        if (runtimeStage) return String(runtimeStage).toUpperCase();
+      }
       if (state.reportReadiness >= 85 && state.patchDeployed && state.legalDecisionRecorded) return "CLOSED";
       if (state.patchDeployed) return "RECOVERY";
       if (state.appsecDeploymentRequested || state.patchTested) return "REMEDIATION";
@@ -894,6 +1316,11 @@
       </div>`).join("");
     }
 
+    // A terminal search that returned events for the attacker's IP counts as correlating related traffic.
+    function relatedTrafficSearched() {
+      return state.terminalLines.some(line => line.includes("12 events found") || (/\bevents matched\b/.test(line) && line.includes("198.51.100.24")));
+    }
+
     function objectiveItems() {
       if (state.role === "AppSec Engineer") {
         return [
@@ -936,7 +1363,7 @@
           "Validate the WAF alert",
           [
             ["Open WAF alert", state.wafAlertOpened || state.inboxStatuses.waf === "INVESTIGATING" || state.inboxStatuses.waf === "ESCALATED"],
-            ["Correlate related HTTP traffic", state.terminalLines.some(line => line.includes("12 events found")) || state.collectedEvidence["E-003"]],
+            ["Correlate related HTTP traffic", relatedTrafficSearched() || state.collectedEvidence["E-003"]],
             ["Collect one supporting artifact", Object.keys(state.collectedEvidence).length > 0]
           ]
         ],
@@ -985,7 +1412,7 @@
       const stageIndex = attackerStages.indexOf(workflowStage);
       if (stageIndex > state.stageIndex) {
         state.stageIndex = stageIndex;
-        toast("INCIDENT ESCALATION", `Incident stage changed to ${workflowStage}.`, workflowStage === "DATA ACCESS" ? "bad" : "good");
+        if (state.loggedIn && state.scenarioStarted) toast("INCIDENT ESCALATION", `Incident stage changed to ${workflowStage}.`, workflowStage === "DATA ACCESS" ? "bad" : "good");
       }
       els.attackerStage.textContent = workflowStage;
       const detected = state.detectedTime !== null;
@@ -1022,133 +1449,300 @@
       renderMetrics();
     }
 
-    function renderObjective() {
-      if (!els.objectiveText) return;
+    // ----- Student guide -----
+    // Each role works through objectives made of steps. A step says where it is done
+    // (page), which control to point at (target), and, when the step belongs to
+    // another role, who does it (owner). The Dashboard checklist, the "Your next step"
+    // bar on every page and the "Next" tag in the menu are all drawn from this list.
+    function missionObjectives() {
+      const p = objectiveItems().map(objective => objective[1].map(step => Boolean(step[1])));
       if (state.role === "Incident Commander") {
-        renderCommanderWarRoom();
-        return;
+        return [
+          {
+            title: "Take command of the incident",
+            text: "Accept command, then find out what the attack is costing the business.",
+            steps: [
+              { label: "Read the team's updates to judge business impact", done: state.evidence >= 20 || state.approvals.length > 0, page: "inbox", target: "#socInbox" },
+              { label: "The SOC Analyst escalates the incident to you", done: commandReady() || Boolean(state.commanderAccepted), owner: "SOC Analyst" },
+              { label: "Accept incident command", done: Boolean(state.commanderAccepted), blocked: !commandReady() && !state.commanderAccepted, page: "warroom", target: "#commanderDecisionActions" }
+            ]
+          },
+          {
+            title: "Contain the attack",
+            text: "Choose a containment decision and keep stakeholders informed.",
+            steps: [
+              { label: "Choose a containment decision", done: Boolean(state.commandDecision || state.containmentTime !== null), blocked: !state.commanderAccepted, page: "warroom", target: "#commanderDecisionActions" },
+              { label: "Answer at least two stakeholder messages", done: Object.keys(state.commandComms).length >= 2, page: "comms", target: "#commsGrid" }
+            ]
+          },
+          {
+            title: "Recover and close",
+            text: "Approve the fix for production, then close with an executive report.",
+            steps: [
+              { label: "Approve the patch deployment", done: Boolean(state.patchDeployed || state.phase >= 3), page: "approvals", target: "#approvalQueue" },
+              { label: "Bring report readiness to 80% or more", done: state.reportReadiness >= 80, page: "reportbuilder", target: "#evidencePicker" }
+            ]
+          }
+        ];
       }
       if (state.role === "AppSec Engineer") {
-        const objectives = [
+        return [
           {
-            title: "Reproduce and remediate suspected SQL injection",
-            text: "SOC handed off a suspected exploit. Prove exploitability in a safe lab and trace the endpoint to code.",
-            actions: [["Open AppSec workspace", () => showPage("appsec")], ["Run safe reproduction", () => { showPage("appsec"); if (els.runExploitBtn) els.runExploitBtn.click(); }], ["Inspect endpoint", () => { showPage("appsec"); els.inspectCodeBtn.click(); }]]
+            title: "Reproduce the suspected SQL injection",
+            text: "SOC handed off a suspected exploit. Prove it works in a safe lab and trace it to the code.",
+            steps: [
+              { label: "The Incident Commander assigns the fix to you", done: appsecReady() || Boolean(state.appsecHandoffAccepted), owner: "Incident Commander" },
+              { label: "Accept the SOC handoff", done: p[0][0], blocked: !appsecReady() && !state.appsecHandoffAccepted, page: "appsec", target: "#acceptAppsecHandoffBtn" },
+              { label: "Reproduce the exploit in the safe lab", done: p[0][1], blocked: !state.appsecHandoffAccepted, page: "appsec", target: "#runExploitBtn" },
+              { label: "Inspect the vulnerable endpoint's code", done: p[0][2], blocked: !state.appsecHandoffAccepted, page: "appsec", target: "#inspectCodeBtn" }
+            ]
           },
           {
-            title: "Confirm root cause and build fix",
-            text: "Confirm dynamic SQL construction, then apply a remediation that removes the root cause.",
-            actions: [["Confirm root cause", () => { showPage("appsec"); if (els.confirmRootCauseBtn) els.confirmRootCauseBtn.click(); }], ["Open Patch Builder", () => showPage("appsec")], ["Ask AI to challenge patch", () => { showPage("ai"); renderAI("challenge"); }]]
+            title: "Confirm the root cause and build a fix",
+            text: "Confirm the SQL is built from user input, then apply a fix that removes the cause.",
+            steps: [
+              { label: "Confirm the root cause", done: p[1][0], page: "appsec", target: "#confirmRootCauseBtn" },
+              { label: "Choose the parameterized query fix", done: p[1][1], page: "appsec", target: "#patchBuilder" },
+              { label: "Apply PATCH-204", done: p[1][2], page: "appsec", target: "#applyPatchBtn" }
+            ]
           },
           {
-            title: "Validate remediation",
-            text: "Run security regression tests and prove the patch blocks SQLi without breaking normal behavior.",
-            actions: [["Run test suite", () => { showPage("appsec"); els.testPatchBtn.click(); }], ["Review AI tests", () => { showPage("ai"); renderAI("tests"); }], ["Build report", () => showPage("reportbuilder")]]
+            title: "Prove the fix works",
+            text: "Run the security tests: the fix must block the attack without breaking normal lookups.",
+            steps: [
+              { label: "Run the security regression tests", done: Boolean(state.patchTested && state.appsecPatchApplied), page: "appsec", target: "#testPatchBtn" }
+            ]
           },
           {
-            title: "Request production deployment",
-            text: "Package PATCH-204 for Incident Commander approval and verify the remediation status.",
-            actions: [["Request deployment", () => { showPage("appsec"); els.deployPatchBtn.click(); }], ["Open approvals", () => showPage("approvals")], ["Remediation report", () => showPage("reportbuilder")]]
+            title: "Ship the fix to production",
+            text: "Send PATCH-204 to the Incident Commander for approval.",
+            steps: [
+              { label: "Request the production deployment", done: p[3][1], page: "appsec", target: "#deployPatchBtn" },
+              { label: "The Incident Commander approves the deployment", done: p[3][2], owner: "Incident Commander" }
+            ]
           }
         ];
-        const item = objectives[Math.min(state.objectiveStep, objectives.length - 1)];
-        const progress = objectiveItems()[Math.min(state.objectiveStep, objectives.length - 1)][1];
-        const doneCount = progress.filter(step => step[1]).length;
-        const oldProgress = document.querySelector(".objective-progress");
-        if (oldProgress) oldProgress.remove();
-        els.objectiveTitle.textContent = `Current objective: ${item.title}`;
-        els.objectiveText.innerHTML = `${item.text}<br><strong>Progress ${doneCount} / ${progress.length}</strong>`;
-        els.objectiveActions.innerHTML = item.actions.map((action, index) => `<button class="btn ${index === 0 ? "primary" : ""}" type="button" data-objective-action="${index}">${action[0]}</button>`).join("");
-        els.objectiveActions.insertAdjacentHTML("beforebegin", `<div class="objective-progress">${progress.map(step => `<div class="objective-step ${step[1] ? "done" : ""}"><span>${step[1] ? "✓" : "○"}</span><span>${step[0]}</span></div>`).join("")}</div>`);
-        els.objectiveActions.querySelectorAll("button").forEach(button => button.addEventListener("click", () => item.actions[Number(button.dataset.objectiveAction)][1]()));
-        if (doneCount === progress.length && state.objectiveStep < objectives.length - 1) {
-          state.objectiveStep += 1;
-          logAction(`AppSec objective complete: ${item.title}`);
-          toast("OBJECTIVE COMPLETE", `New AppSec objective: ${objectives[state.objectiveStep].title}.`);
-          renderObjective();
-        }
-        return;
       }
       if (state.role === "Legal/Compliance") {
-        const objectives = [
+        const classes = Object.keys(state.legalDataClasses).filter(key => state.legalDataClasses[key]).length;
+        return [
           {
-            title: "Accept legal handoff and assess exposure",
-            text: "Review the incident facts, classify possible personal data, and avoid premature breach statements.",
-            actions: [["Open Legal Assessment", () => showPage("legal")], ["Open Compliance Evidence", () => showPage("evidence")], ["Ask AI legal threshold", () => { showPage("ai"); renderAI("why"); }]]
+            title: "Assess what data was exposed",
+            text: "Review the facts, mark which kinds of personal data were involved, and avoid early breach statements.",
+            steps: [
+              { label: "The SOC Analyst confirms the facts and hands off to Legal", done: legalReady() || Boolean(state.legalHandoffAccepted), owner: "SOC Analyst" },
+              { label: "Accept the legal handoff", done: Boolean(state.legalHandoffAccepted), blocked: !legalReady() && !state.legalHandoffAccepted, page: "legal", target: "#acceptLegalHandoffBtn" },
+              { label: "Mark at least three data types involved", done: classes >= 3, blocked: !state.legalHandoffAccepted, page: "legal", target: "#dataClassificationGrid" },
+              { label: "Save the exposure assessment", done: Boolean(state.legalExposureSaved), blocked: !state.legalHandoffAccepted, page: "legal", target: "#saveExposureBtn" }
+            ]
           },
           {
-            title: "Document notification decision",
-            text: "Determine breach status, risk to individuals, authority notification, and data-subject communication posture.",
-            actions: [["Save assessment", () => { showPage("legal"); if (els.saveExposureBtn) els.saveExposureBtn.click(); }], ["Record decision", () => { showPage("legal"); if (els.recordLegalDecisionBtn) els.recordLegalDecisionBtn.click(); }], ["Review comms", () => showPage("comms")]]
+            title: "Decide who must be notified",
+            text: "Decide the breach status and notification duties, and record why.",
+            steps: [
+              { label: "Write your reasoning in the rationale box", done: Boolean(state.legalRationale), page: "legal", target: "#legalRationale" },
+              { label: "Record the notification decision", done: Boolean(state.legalDecisionRecorded), page: "legal", target: "#recordLegalDecisionBtn" }
+            ]
           },
           {
-            title: "Approve communications and package record",
-            text: "Approve only evidence-backed wording and preserve the rationale for audit/compliance review.",
-            actions: [["Open Communications", () => showPage("comms")], ["Compliance report", () => showPage("reportbuilder")], ["AI challenge conclusion", () => { showPage("ai"); renderAI("challenge"); }]]
+            title: "Approve communications and close the record",
+            text: "Approve only wording the evidence supports, and keep the reasoning for audit.",
+            steps: [
+              { label: "Review at least two communications", done: Object.keys(state.legalComms).length >= 2, page: "comms", target: "#commsGrid" },
+              { label: "Bring the compliance report to 85% or more", done: state.reportReadiness >= 85, page: "reportbuilder", target: "#evidencePicker" }
+            ]
           }
         ];
-        const item = objectives[Math.min(state.objectiveStep, objectives.length - 1)];
-        const progressSets = [
-          [["Legal handoff accepted", state.legalHandoffAccepted], ["Data classes selected", Object.keys(state.legalDataClasses).filter(key => state.legalDataClasses[key]).length >= 3], ["Exposure saved", state.legalExposureSaved]],
-          [["Breach status decided", state.legalDecisionRecorded], ["Regulatory clock status known", state.legalClockStartedAt !== null || state.legalBreachStatus !== "CONFIRMED"], ["Rationale captured", Boolean(state.legalRationale)]],
-          [["Communication reviewed", Object.keys(state.legalComms).length >= 2], ["Compliance report >= 85%", state.reportReadiness >= 85], ["Legal review complete", state.reportReadiness >= 85]]
-        ];
-        const progress = progressSets[Math.min(state.objectiveStep, progressSets.length - 1)];
-        const doneCount = progress.filter(step => step[1]).length;
-        const oldProgress = document.querySelector(".objective-progress");
-        if (oldProgress) oldProgress.remove();
-        els.objectiveTitle.textContent = `Current objective: ${item.title}`;
-        els.objectiveText.innerHTML = `${item.text}<br><strong>Progress ${doneCount} / ${progress.length}</strong>`;
-        els.objectiveActions.innerHTML = item.actions.map((action, index) => `<button class="btn ${index === 0 ? "primary" : ""}" type="button" data-objective-action="${index}">${action[0]}</button>`).join("");
-        els.objectiveActions.insertAdjacentHTML("beforebegin", `<div class="objective-progress">${progress.map(step => `<div class="objective-step ${step[1] ? "done" : ""}"><span>${step[1] ? "✓" : "○"}</span><span>${step[0]}</span></div>`).join("")}</div>`);
-        els.objectiveActions.querySelectorAll("button").forEach(button => button.addEventListener("click", () => item.actions[Number(button.dataset.objectiveAction)][1]()));
-        if (doneCount === progress.length && state.objectiveStep < objectives.length - 1) {
-          state.objectiveStep += 1;
-          logAction(`Legal objective complete: ${item.title}`);
-          toast("OBJECTIVE COMPLETE", `New Legal objective: ${objectives[state.objectiveStep].title}.`);
-          renderObjective();
-        }
-        return;
       }
-      const objectives = [
+      const prefill = command => () => {
+        if (!els.socCommandInput) return;
+        els.socCommandInput.value = command;
+      };
+      return [
         {
           title: "Validate the WAF alert",
-          text: "Determine whether the WAF alert represents real exploitation or a false positive.",
-          actions: [["Open WAF alert", () => showPage("wafalert")], ["Search related traffic", () => runSocCommand("search ip 198.51.100.24")], ["Collect first evidence", () => showPage("evidence")]]
+          text: "Decide whether the WAF alert is real exploitation or a false positive.",
+          steps: [
+            { label: "Open the WAF alert", done: p[0][0], page: "wafalert", target: ".waf-decision" },
+            { label: "Search the logs for traffic from the same IP", done: p[0][1], page: "terminal", target: "#socCommandRun", prepare: prefill("search ip 198.51.100.24") },
+            { label: "Add one piece of evidence to the case", done: p[0][2], page: "evidence", target: "#evidenceLogRows" }
+          ]
         },
         {
-          title: "Determine scope of compromise",
-          text: "Correlate HTTP, WAF, DB, and support evidence to understand affected data.",
-          actions: [["Open Evidence Center", () => showPage("evidence")], ["Run timeline", () => runSocCommand("timeline")], ["Ask AI missing evidence", () => { showPage("ai"); renderAI("missing"); }]]
+          title: "Work out what was affected",
+          text: "Line up HTTP, WAF and database evidence to see which data the attacker reached.",
+          steps: [
+            { label: "Collect two of the HTTP, WAF and database records", done: p[1][0], page: "evidence", target: "#evidenceLogRows" },
+            { label: "Confirm which customer data was accessed", done: p[1][1], page: "evidence", target: "#evidenceLogRows" },
+            { label: "Brief the Incident Commander or Legal", done: p[1][2], page: "approvals", target: "#requestIsolationBtn" }
+          ]
         },
         {
-          title: "Contain active exploitation",
-          text: "Preserve evidence, then block the active pattern or request commander approval for isolation.",
-          actions: [["Snapshot DB", () => runSocCommand("snapshot db")], ["Review block action", () => reviewAction("block")], ["Request approval", () => showPage("approvals")]]
+          title: "Contain the attack",
+          text: "Preserve evidence first, then stop the attack.",
+          steps: [
+            { label: "Snapshot the database to preserve evidence", done: p[2][0], page: "terminal", target: "#socCommandRun", prepare: prefill("snapshot db") },
+            { label: "Block the active SQL injection payload", done: p[2][1], page: "terminal", target: "#socCommandRun", prepare: prefill("block 198.51.100.24") },
+            { label: "Get the Incident Commander's approval", done: p[2][2], page: "approvals", target: "#approvalQueue" }
+          ]
         },
         {
           title: "Recover and report",
-          text: "Validate remediation, complete report readiness, and close with a defensible scorecard.",
-          actions: [["Open AppSec", () => showPage("appsec")], ["Build report", () => showPage("reportbuilder")], ["Final scorecard", showReport]]
+          text: "The fix is tested and deployed by other roles; your part is the incident report.",
+          steps: [
+            { label: "The AppSec Engineer tests the patch", done: p[3][0], owner: "AppSec Engineer" },
+            { label: "The patch is approved for production", done: p[3][1], owner: "Incident Commander" },
+            { label: "Bring report readiness to 80% or more", done: p[3][2], page: "reportbuilder", target: "#evidencePicker" }
+          ]
         }
       ];
-      const item = objectives[Math.min(state.objectiveStep, objectives.length - 1)];
-      const progress = objectiveItems()[Math.min(state.objectiveStep, objectives.length - 1)][1];
-      const doneCount = progress.filter(step => step[1]).length;
-      const oldProgress = document.querySelector(".objective-progress");
-      if (oldProgress) oldProgress.remove();
-      els.objectiveTitle.textContent = `Current objective: ${item.title}`;
-      els.objectiveText.innerHTML = `${item.text}<br><strong>Progress ${doneCount} / ${progress.length}</strong>`;
-      els.objectiveActions.innerHTML = item.actions.map((action, index) => `<button class="btn ${index === 0 ? "primary" : ""}" type="button" data-objective-action="${index}">${action[0]}</button>`).join("");
-      els.objectiveActions.insertAdjacentHTML("beforebegin", `<div class="objective-progress">${progress.map(step => `<div class="objective-step ${step[1] ? "done" : ""}"><span>${step[1] ? "✓" : "○"}</span><span>${step[0]}</span></div>`).join("")}</div>`);
-      els.objectiveActions.querySelectorAll("button").forEach(button => button.addEventListener("click", () => item.actions[Number(button.dataset.objectiveAction)][1]()));
-      if (doneCount === progress.length && state.objectiveStep < objectives.length - 1) {
-        state.objectiveStep += 1;
-        logAction(`Objective complete: ${item.title}`);
-        toast("OBJECTIVE COMPLETE", `Incident confidence increased. New objective: ${objectives[state.objectiveStep].title}.`);
-        renderObjective();
-      }
     }
+
+    // Where the student is: the current objective (the first one not finished, never
+    // behind the saved objective step) and its next undone step.
+    function missionPosition() {
+      const objectives = missionObjectives();
+      let index;
+      if (state.role === "Incident Commander") {
+        index = objectives.findIndex(objective => objective.steps.some(step => !step.done));
+        if (index === -1) index = objectives.length - 1;
+      } else {
+        index = Math.min(state.objectiveStep, objectives.length - 1);
+      }
+      const objective = objectives[index];
+      const open = step => !step.done && !step.owner && !step.blocked;
+      const next = objective.steps.find(open) || objective.steps.find(step => !step.done && step.owner) || objective.steps.find(step => !step.done) || null;
+      const allDone = index === objectives.length - 1 && objective.steps.every(step => step.done);
+      return { objectives, index, objective, next, allDone };
+    }
+
+    function pageName(page) {
+      const button = document.querySelector(`.nav-btn[data-page="${page}"]`);
+      return button ? button.textContent.trim() : "Dashboard";
+    }
+
+    // Bring the control a step needs into view and mark it for a moment.
+    function spotlight(selector) {
+      if (!selector) return;
+      const target = [...document.querySelectorAll(selector)].find(el => el.offsetParent !== null);
+      if (!target) return;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+      target.classList.remove("guide-spot");
+      void target.offsetWidth;
+      target.classList.add("guide-spot");
+      window.setTimeout(() => target.classList.remove("guide-spot"), 2600);
+      if (target.matches("button, input, textarea, select")) target.focus({ preventScroll: true });
+    }
+
+    function runStep(step) {
+      if (!step || step.owner || step.blocked) return;
+      if (step.page && document.body.dataset.activePage !== step.page) showPage(step.page);
+      if (step.prepare) step.prepare();
+      window.requestAnimationFrame(() => spotlight(step.target));
+    }
+
+    function stepButtonLabel(step) {
+      if (!step.page || step.page === document.body.dataset.activePage) return "Show me";
+      return `Go to ${pageName(step.page)}`;
+    }
+
+    function renderObjective() {
+      if (state.role === "Incident Commander") {
+        renderCommanderWarRoom();
+        renderMissionGuide();
+        return;
+      }
+      if (!els.objectiveText) return;
+      const position = missionPosition();
+      const { objectives, index, objective } = position;
+      if (objective.steps.every(step => step.done) && state.objectiveStep < objectives.length - 1) {
+        state.objectiveStep = index + 1;
+        logAction(`Objective complete: ${objective.title}`);
+        toast("Objective complete", `Next objective: ${objectives[state.objectiveStep].title}.`);
+        renderObjective();
+        return;
+      }
+      renderMissionGuide(position);
+    }
+
+    function renderMissionGuide(position = missionPosition()) {
+      const { objectives, index, objective, next, allDone } = position;
+      const activePage = document.body.dataset.activePage;
+      const doneCount = objective.steps.filter(step => step.done).length;
+
+      // Dashboard: the journey across objectives, then the current objective as a checklist.
+      if (els.missionJourney && state.role !== "Incident Commander") {
+        els.missionJourney.innerHTML = objectives.map((item, i) => {
+          const status = i < index || (allDone && i === index) ? "done" : i === index ? "current" : "upcoming";
+          const word = status === "done" ? "Done" : status === "current" ? "Now" : "Later";
+          return `<li class="journey-item is-${status}"${status === "current" ? ' aria-current="step"' : ""}>
+            <span class="journey-num" aria-hidden="true">${i + 1}</span>
+            <span class="journey-text"><b>${escapeHtml(item.title)}</b><span>${word}</span></span>
+          </li>`;
+        }).join("");
+        els.objectiveTitle.textContent = objective.title;
+        els.objectiveText.textContent = `Objective ${index + 1} of ${objectives.length} · ${doneCount} of ${objective.steps.length} steps done. ${objective.text}`;
+        els.missionSteps.innerHTML = objective.steps.map((step, i) => {
+          const isNext = step === next;
+          const status = step.done ? "done" : isNext ? "next" : "todo";
+          const where = step.owner
+            ? `Another role's step. Use Switch role to play the ${escapeHtml(step.owner)}.`
+            : step.blocked ? "Unlocks once the step above is done."
+            : step.page ? `On the ${escapeHtml(pageName(step.page))} page` : "";
+          const button = step.done || step.owner || step.blocked ? ""
+            : `<button class="btn ${isNext ? "primary" : "ghost"}" type="button" data-mission-step="${i}">${escapeHtml(stepButtonLabel(step))}</button>`;
+          return `<li class="mission-step is-${status}">
+            <span class="step-mark" aria-hidden="true">${step.done ? "" : i + 1}</span>
+            <span class="step-text"><b>${escapeHtml(step.label)}</b>${where ? `<span>${step.done ? "Done" : where}</span>` : ""}</span>
+            ${button}
+          </li>`;
+        }).join("");
+        els.missionSteps.querySelectorAll("[data-mission-step]").forEach(button => {
+          button.addEventListener("click", () => runStep(objective.steps[Number(button.dataset.missionStep)]));
+        });
+      }
+
+      // "Your next step" bar: every work page, and the Commander's Dashboard.
+      if (els.missionBar) {
+        const showBar = state.loggedIn && state.scenarioStarted && activePage && activePage !== "scenarios"
+          && (activePage !== "warroom" || state.role === "Incident Commander");
+        els.missionBar.hidden = !showBar;
+        if (showBar) {
+          const lead = `<span class="mission-bar-objective">Objective ${index + 1} of ${objectives.length}: ${escapeHtml(objective.title)}</span>`;
+          let body;
+          let action = "";
+          if (allDone) {
+            body = `<span class="mission-bar-next"><b>All objectives done.</b> Finish the report and close the incident.</span>`;
+          } else if (next && next.blocked) {
+            body = `<span class="mission-bar-next"><b>Waiting:</b> ${escapeHtml(next.label)} unlocks once the step before it is done.</span>`;
+          } else if (next && next.owner) {
+            body = `<span class="mission-bar-next"><b>Waiting on the ${escapeHtml(next.owner)}:</b> ${escapeHtml(next.label)}. Use Switch role to play that part yourself.</span>`;
+          } else if (next) {
+            const here = !next.page || next.page === activePage;
+            body = `<span class="mission-bar-next"><b>Next step${here ? " (on this page)" : ""}:</b> ${escapeHtml(next.label)}</span>`;
+            action = `<button class="btn primary" type="button" data-mission-next>${escapeHtml(stepButtonLabel(next))}</button>`;
+          } else {
+            body = `<span class="mission-bar-next">This objective is complete.</span>`;
+          }
+          const dashboard = activePage !== "warroom" ? `<button class="btn ghost" type="button" data-mission-dashboard>Back to Dashboard</button>` : "";
+          const dots = objective.steps.map(step => `<span class="${step.done ? "is-done" : step === next ? "is-next" : ""}"></span>`).join("");
+          els.missionBar.innerHTML = `<div class="mission-bar-text">${lead}${body}</div>
+            <div class="mission-bar-side"><span class="mission-bar-dots" role="img" aria-label="${doneCount} of ${objective.steps.length} steps done">${dots}</span>${action}${dashboard}</div>`;
+          const nextButton = els.missionBar.querySelector("[data-mission-next]");
+          if (nextButton) nextButton.addEventListener("click", () => runStep(next));
+          const back = els.missionBar.querySelector("[data-mission-dashboard]");
+          if (back) back.addEventListener("click", () => { showPage("warroom"); window.scrollTo({ top: 0 }); });
+        }
+      }
+
+      // Menu: tag the page where the next step happens.
+      const nextPage = state.scenarioStarted && next && !next.owner && !next.blocked ? next.page : null;
+      document.querySelectorAll(".nav-btn[data-page]").forEach(button => {
+        button.classList.toggle("is-next", button.dataset.page === nextPage);
+      });
+    }
+
 
     function commanderConfidence() {
       return clamp(52 + state.evidence * .35 + (state.inboxStatuses.waf === "INVESTIGATING" ? 10 : 0), 35, 88);
@@ -1303,6 +1897,7 @@
       }
       if (action === "targeted") {
         state.commandDecision = "targeted containment";
+        if (scenarioRuntime) scenarioRuntime.recordDefenderAction("waf_block").forEach(applyRuntimeEvent);
         state.risk = clamp(state.risk - 18, 0, 100);
         state.serviceHealth = clamp(state.serviceHealth - 8, 0, 100);
         state.containmentTime = state.elapsedSeconds;
@@ -1315,6 +1910,7 @@
       }
       if (action === "isolate") {
         state.commandDecision = "full isolation";
+        if (scenarioRuntime) scenarioRuntime.recordDefenderAction("isolate_asset", { assetId: "customer-portal-prod" }).forEach(applyRuntimeEvent);
         state.risk = clamp(state.risk - 30, 0, 100);
         state.serviceHealth = clamp(state.serviceHealth - 55, 0, 100);
         state.loss += 90000;
@@ -1325,6 +1921,7 @@
       }
       if (action === "blockip") {
         state.commandDecision = "block source IP only";
+        if (scenarioRuntime) scenarioRuntime.recordDefenderAction("block_ip", { ip: "198.51.100.24" }).forEach(applyRuntimeEvent);
         state.risk = clamp(state.risk - 6, 0, 100);
         state.attackerProgress = clamp(state.attackerProgress + 9, 0, 100);
         state.score -= 7;
@@ -1358,32 +1955,41 @@
       state.terminalLines.push(`analyst@soc> ${raw}`);
       logAction(`SOC terminal command: ${raw}`);
       if (command === "help") {
-        state.terminalLines.push("commands: timeline | search ip 198.51.100.24 | search user admin | block 198.51.100.24 | isolate web-01 | snapshot db");
+        state.terminalLines.push("commands: timeline | search src_ip=\"198.51.100.24\" | WAFLogs | where SourceIP == \"198.51.100.24\" | DatabaseLogs | where records_read > 100 | block 198.51.100.24 | isolate web-01 | snapshot db");
       } else if (command === "timeline") {
         state.terminalLines.push("09:12 WAF alert\n09:14 admin route probing\n09:17 SQLi payload succeeds\n09:20 users table queried\n09:27 possible admin login\n09:31 export attempt");
         state.evidence = clamp(state.evidence + 5, 0, 100);
         state.attackerHold = Math.max(state.attackerHold, 20);
-      } else if (command.includes("search ip")) {
-        state.terminalLines.push("12 events found for 198.51.100.24\n09:04 GET /customers?id=12\n09:06 SQL error on id parameter\n09:12 SQLI_GENERIC_17\n09:20 users table query correlated");
-        state.evidence = clamp(state.evidence + 8, 0, 100);
-        state.attackerHold = Math.max(state.attackerHold, 25);
-      } else if (command.includes("search user admin")) {
-        state.terminalLines.push("admin: no confirmed compromise\nwarning: failed login attempts from new ASN after DB scan");
-        state.evidence = clamp(state.evidence + 4, 0, 100);
+      } else if (scenarioRuntime && (command.startsWith("search ") || /^[a-z]+logs\b/i.test(raw.trim()) || raw.includes("|"))) {
+        const result = scenarioRuntime.queryTelemetry(raw);
+        state.siemQuery = raw;
+        state.siemResults = result;
+        state.terminalLines.push(scenarioRuntime.formatTerminalResult(result));
+        state.evidence = clamp(state.evidence + Math.min(8, result.discoveries.length * 3), 0, 100);
+        if (result.discoveries.length) {
+          state.attackerHold = Math.max(state.attackerHold, 25);
+          logAction(`SIEM terminal discovery: ${result.discoveries[0]}`);
+        }
+        syncRuntimeState();
       } else if (command.includes("block")) {
         state.terminalLines.push("WAF rule promoted to BLOCK for source and SQLi pattern\nattacker switches IP but payload path is disrupted");
+        const runtimeEvents = scenarioRuntime ? scenarioRuntime.recordDefenderAction(command.includes("198.51.100.24") ? "block_ip" : "waf_block", { ip: "198.51.100.24" }) : [];
+        runtimeEvents.forEach(applyRuntimeEvent);
         state.risk = clamp(state.risk - 10, 0, 100);
         state.attackerHold = Math.max(state.attackerHold, 50);
         state.containmentTime = state.elapsedSeconds;
         state.score += 8;
       } else if (command.includes("isolate")) {
         state.terminalLines.push("web-01 isolation staged\nbusiness warning: customer portal may degrade");
+        const runtimeEvents = scenarioRuntime ? scenarioRuntime.recordDefenderAction("isolate_asset", { assetId: "customer-portal-prod" }) : [];
+        runtimeEvents.forEach(applyRuntimeEvent);
         state.risk = clamp(state.risk - 12, 0, 100);
         state.loss += 18000;
         state.serviceHealth = clamp(state.serviceHealth - 12, 0, 100);
         state.containmentTime = state.elapsedSeconds;
       } else if (command.includes("snapshot")) {
-        state.terminalLines.push("DB audit snapshot acquired\nsha256=92fc3b71d0e... source=db-prod-01 collector=SOC");
+        state.terminalLines.push("DB audit snapshot acquired\ncalculating SHA-256 with browser crypto... source=db-prod-01 collector=SOC");
+        collectEvidence("E-005");
         state.evidence = clamp(state.evidence + 14, 0, 100);
         state.attackerHold = Math.max(state.attackerHold, 30);
         state.score += 6;
@@ -1467,27 +2073,50 @@
 
     function renderCollectedEvidenceCards(collected) {
       if (!els.collectedEvidenceList || !collected.length) return;
-      els.collectedEvidenceList.innerHTML = collected.map(row => `<div class="custody-card">
+      els.collectedEvidenceList.innerHTML = collected.map(row => {
+        const record = typeof state.collectedEvidence[row.id] === "object" ? state.collectedEvidence[row.id] : null;
+        const custody = record?.custody?.length ? record.custody.slice(-4).map(item => `<div class="custody-line"><b>${escapeHtml(item.time)}</b> ${escapeHtml(item.actor)} ${escapeHtml(item.action)}<br><span>${escapeHtml(item.details || "")}</span></div>`).join("") : `<div class="custody-line">Custody history pending.</div>`;
+        const hash = record?.sha256 || "calculating";
+        const integrity = record?.integrity || "PENDING";
+        const status = record?.status || "Relevant";
+        return `<div class="custody-card">
         <strong>${row.id} ${row.source} Evidence</strong>
-        <span>Confidence: ${row.confidence} | Collected ${row.time} | Integrity: SHA-256 verified</span>
-        <span>Collected by: ${state.user ? state.user.name : state.role} | Source: ${row.sourceHost}</span>
+        <span>Confidence: ${row.confidence} | Collected ${record?.collectedAt || row.time} | Integrity: ${escapeHtml(integrity)}</span>
+        <span>Collected by: ${escapeHtml(record?.collector || (state.user ? state.user.name : state.role))} | Source: ${escapeHtml(record?.source || row.sourceHost)}</span>
+        <span>SHA-256: ${escapeHtml(hash === "calculating" ? hash : hash.slice(0, 24) + "...")}</span>
+        <span>Status: ${escapeHtml(status)} | Size: ${Number(record?.originalSize || row.text.length).toLocaleString()} bytes</span>
         <span>${state.evidenceNotes[row.id] || row.details}</span>
+        <div class="custody-timeline">${custody}</div>
         <div class="custody-actions">
           <button class="btn" type="button" data-view-evidence="${row.id}">View</button>
           <button class="btn" type="button" data-note-evidence="${row.id}">Add note</button>
-          <button class="btn ghost" type="button" data-remove-evidence="${row.id}">Remove</button>
+          <button class="btn ghost" type="button" data-status-evidence="${row.id}" data-status-value="Irrelevant">Mark irrelevant</button>
+          <button class="btn ghost" type="button" data-status-evidence="${row.id}" data-status-value="Excluded From Report">Exclude from report</button>
         </div>
-      </div>`).join("");
+      </div>`;
+      }).join("");
       els.collectedEvidenceList.querySelectorAll("[data-view-evidence]").forEach(button => button.addEventListener("click", () => inspectEvidenceRow(button.dataset.viewEvidence)));
       els.collectedEvidenceList.querySelectorAll("[data-note-evidence]").forEach(button => button.addEventListener("click", () => {
         state.evidenceNotes[button.dataset.noteEvidence] = "Analyst note: related to SQLi incident timeline and preserved for final report.";
+        const record = state.collectedEvidence[button.dataset.noteEvidence];
+        if (record && typeof record === "object") record.custody.push({ time: incidentTime(), actor: state.user ? state.user.name : state.role, action: "NOTE ADDED", details: state.evidenceNotes[button.dataset.noteEvidence] });
         logAction(`Analyst note added to ${button.dataset.noteEvidence}`);
         renderEvidenceGame();
         renderReportBuilder();
       }));
-      els.collectedEvidenceList.querySelectorAll("[data-remove-evidence]").forEach(button => button.addEventListener("click", () => {
-        delete state.collectedEvidence[button.dataset.removeEvidence];
-        logAction(`Evidence removed from case: ${button.dataset.removeEvidence}`);
+      els.collectedEvidenceList.querySelectorAll("[data-status-evidence]").forEach(button => button.addEventListener("click", () => {
+        const id = button.dataset.statusEvidence;
+        const status = button.dataset.statusValue;
+        let updated = null;
+        if (scenarioRuntime) {
+          updated = scenarioRuntime.setEvidenceStatus(id, status, state.user ? state.user.name : state.role);
+          if (updated) state.collectedEvidence[id] = updated;
+        }
+        if (!updated && state.collectedEvidence[id] && typeof state.collectedEvidence[id] === "object") {
+          state.collectedEvidence[id].status = status;
+          state.collectedEvidence[id].custody.push({ time: incidentTime(), actor: state.user ? state.user.name : state.role, action: `STATUS: ${status.toUpperCase()}`, details: "Evidence retained with non-destructive disposition" });
+        }
+        logAction(`Evidence status updated: ${id} -> ${status}`);
         renderEvidenceGame();
         renderReportBuilder();
       }));
@@ -1958,6 +2587,14 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
           }));
         }
         if (els.notificationDecision) els.notificationDecision.innerHTML = `<div class="ready-row"><span>?</span><span>Notification decision pending evidence-backed facts.</span></div>`;
+        if (els.complianceMetrics) {
+          els.complianceMetrics.innerHTML = [
+            ["Breach status", "UNDER ASSESSMENT"],
+            ["Personal data", "UNKNOWN"],
+            ["Records accessed", "UNCONFIRMED"],
+            ["Reg deadline", "NOT STARTED"]
+          ].map(item => `<div class="card metric"><span class="small">${item[0]}</span><strong>${item[1]}</strong></div>`).join("");
+        }
         return;
       }
       const selectedClasses = Object.keys(state.legalDataClasses).filter(key => state.legalDataClasses[key]);
@@ -2152,6 +2789,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         item.status = "approved";
         if (item.type.includes("PATCH-204")) {
           state.patchDeployed = true;
+          if (scenarioRuntime) scenarioRuntime.recordDefenderAction("patch_deployed").forEach(applyRuntimeEvent);
           if (state.incidentClock.recoveredAt === null) state.incidentClock.recoveredAt = state.elapsedSeconds;
           updateHandoff("commander", "PATCH-204 approved; waiting for stable production monitoring window.");
           updateHandoff("legal", "Remediation deployed; legal can include recovery status in disposition.");
@@ -2198,10 +2836,26 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       els.contextMenu.style.top = `${y}px`;
     }
 
-    function collectEvidence(id) {
+    async function collectEvidence(id) {
       const row = evidenceGameRows.find(item => item.id === id);
       if (!row || state.collectedEvidence[id]) return;
-      state.collectedEvidence[id] = true;
+      const collector = state.user ? state.user.name : state.role;
+      state.collectedEvidence[id] = {
+        id,
+        name: `${row.source} evidence`,
+        type: row.source,
+        source: row.sourceHost,
+        collector,
+        collectedAt: incidentTime(),
+        originalSize: row.text.length,
+        sha256: "calculating",
+        integrity: "PENDING",
+        status: "Relevant",
+        custody: [
+          { time: incidentTime(), actor: collector, action: "COLLECTED", details: "Artifact added to case record" }
+        ],
+        notes: row.details
+      };
       const evidenceGain = row.id === "E-003" ? 16 : row.id === "E-005" ? 18 : row.id === "E-008" ? 22 : row.suspicious ? 10 : 3;
       if (row.suspicious) {
         state.evidence = clamp(state.evidence + evidenceGain, 0, 100);
@@ -2227,8 +2881,28 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         logAction(`Collected low-value evidence ${row.id}`);
         toast("Low-value evidence", "Context retained, but evidence quality -2%.", "bad");
       }
+      if (scenarioRuntime) {
+        try {
+          const record = await scenarioRuntime.preserveEvidence({ ...row, name: `${row.source} evidence`, type: row.source }, {
+            collector,
+            timeLabel: incidentTime(),
+            source: row.sourceHost,
+            notes: row.details
+          });
+          state.collectedEvidence[id] = record;
+          state.evidenceRecords[id] = record;
+          state.terminalLines.push(`${id} SHA-256 ${record.sha256.slice(0, 18)}... integrity=${record.integrity}`);
+          renderTerminal();
+          renderHypotheses();
+        } catch (error) {
+          state.collectedEvidence[id].integrity = "HASH FAILED";
+          state.collectedEvidence[id].custody.push({ time: incidentTime(), actor: "System", action: "HASH FAILED", details: "Browser crypto could not complete digest" });
+        }
+      }
       renderEvidenceGame();
       renderMetrics();
+      renderHypotheses();
+      renderAssetsAndTasks();
       renderReportBuilder();
       renderObjective();
     }
@@ -2239,6 +2913,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       const hasHttp = state.collectedEvidence["E-003"] || state.evidence >= 25;
       const hasDb = state.collectedEvidence["E-005"] || state.evidence >= 45;
       const hasCustomerImpact = state.collectedEvidence["E-008"] || state.recordsExposed !== null;
+      const hasExfil = state.terminalLines.some(line => /egress|exfil/i.test(line)) && state.evidence >= 70;
       const aiConfidence = clamp(41 + (hasHttp ? 18 : 0) + (hasDb ? 23 : 0) + (hasCustomerImpact ? 8 : 0) + Math.floor(state.evidence / 8), 0, 92);
       const hypothesis = hasHttp && hasDb ? "Confirmed exploitation; data access under scope" : "Possible SQL Injection";
       const reasoning = hasHttp && hasDb ?
@@ -2391,6 +3066,8 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         if (els.liveResponder) els.liveResponder.textContent = "simulation paused for presenter";
         return;
       }
+      // No exercise running yet: the clock and incident events wait until one starts.
+      if (!state.loggedIn || !state.scenarioStarted) return;
       state.liveTick += 1;
       const messages = [
         `AI re-scored exploit likelihood at ${clamp(state.risk + (state.liveTick % 3) - 1, 0, 100)}%.`,
@@ -2419,7 +3096,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       ];
       const siemMessages = [
         state.collectedEvidence["E-004"] && state.collectedEvidence["E-005"] ? "WAF-1192 linked with DB-8841" : "Correlation pending",
-        state.terminalLines.some(line => line.includes("12 events found")) ? "same source touched /customers repeatedly" : "related traffic search pending",
+        relatedTrafficSearched() ? "same source touched /customers repeatedly" : "related traffic search pending",
         socScoped() ? "incident timeline confidence high" : "incident timeline confidence low",
         Object.keys(state.collectedEvidence).length ? "new evidence attached to INC-2026-0812" : "no preserved evidence yet"
       ];
@@ -2448,6 +3125,10 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       }
       state.elapsedSeconds += Math.max(1, Math.round(7 * state.demoSpeed));
       maybeIncidentInjects();
+      if (scenarioRuntime) {
+        scenarioRuntime.tick({ elapsedSeconds: state.elapsedSeconds, difficulty: state.difficulty }).forEach(applyRuntimeEvent);
+        syncRuntimeState();
+      }
       state.approvals.forEach(item => {
         if (item.status === "pending") item.elapsed = (item.elapsed || 0) + Math.max(1, Math.round(7 * state.demoSpeed));
       });
@@ -2503,6 +3184,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       if (state.appliedRecs[id]) return;
       state.appliedRecs[id] = true;
       if (id === "contain") {
+        if (scenarioRuntime) scenarioRuntime.recordDefenderAction("waf_block").forEach(applyRuntimeEvent);
         state.risk = clamp(state.risk - 7, 0, 100);
         state.attackerHold = 45;
         state.containmentTime = state.elapsedSeconds;
@@ -2598,11 +3280,15 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         const status = index < state.phase ? "done" : index === state.phase ? "current" : "";
         const icon = index < state.phase ? "✓" : index === state.phase ? "●" : "○";
         const detail = state.history[index]?.choice || (index === state.phase ? "Decision required before next phase" : "Awaiting prior decision");
+        const decide = index === state.phase && state.role === "SOC Analyst"
+          ? `<button class="phase-link" type="button" data-phase-decide>Decide on the WAF Alert page</button>` : "";
         return `<div class="phase ${status}">
           <span class="dot">${icon}</span>
-          <div><strong>${phase.title}</strong><span>${detail}</span></div>
+          <div><strong>${phase.title}</strong><span>${detail}</span>${decide}</div>
         </div>`;
       }).join("");
+      const decideButton = els.phases.querySelector("[data-phase-decide]");
+      if (decideButton) decideButton.addEventListener("click", () => runStep({ page: "wafalert", target: ".waf-decision" }));
     }
 
     function renderBriefing() {
@@ -2806,9 +3492,79 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       });
     }
 
+    let authMode = "signin";
+
+    function renderSignIn(message = "", messageType = "error") {
+      const creating = authMode === "signup";
+      els.loginPanel.innerHTML = `
+        <section class="landing-card auth-card" aria-label="${creating ? "Create an account" : "Sign in"}">
+          <h2>${creating ? "Create an account" : "Sign in"}</h2>
+          <p class="landing-intro">${creating ? "Your progress is saved to your account." : "Sign in to save your progress and pick up where you left off."}</p>
+          <form class="auth-form" id="authForm" novalidate>
+            ${creating ? `<label class="auth-field"><span>Name</span><input id="authName" name="name" type="text" autocomplete="name" required></label>` : ""}
+            <label class="auth-field"><span>Email</span><input id="authEmail" name="email" type="email" autocomplete="email" required></label>
+            <label class="auth-field"><span>Password</span><input id="authPassword" name="password" type="password" autocomplete="${creating ? "new-password" : "current-password"}" minlength="6" required></label>
+            <p class="auth-message ${messageType === "info" ? "is-info" : ""}" id="authMessage" role="alert">${escapeHtml(message)}</p>
+            <button class="btn primary auth-submit" type="submit">${creating ? "Create account" : "Sign in"}</button>
+          </form>
+          <div class="auth-links">
+            ${creating
+              ? `<button class="auth-link" type="button" data-auth-mode="signin">Already have an account? Sign in</button>`
+              : `<button class="auth-link" type="button" data-auth-mode="signup">New here? Create an account</button><button class="auth-link" type="button" id="authReset">Forgot password?</button>`}
+          </div>
+        </section>`;
+      const form = $("authForm");
+      const messageEl = $("authMessage");
+      const submit = form.querySelector(".auth-submit");
+      const setBusy = busy => {
+        submit.disabled = busy;
+      };
+      const showMessage = (text, type = "error") => {
+        messageEl.textContent = text;
+        messageEl.classList.toggle("is-info", type === "info");
+      };
+      form.addEventListener("submit", async event => {
+        event.preventDefault();
+        const email = $("authEmail").value;
+        const password = $("authPassword").value;
+        const name = creating ? $("authName").value : "";
+        if (creating && !name.trim()) { showMessage("Enter your name."); return; }
+        if (!email.trim() || !password) { showMessage("Enter your email and password."); return; }
+        setBusy(true);
+        showMessage("");
+        const result = creating
+          ? await window.SimAuth.signUp(name, email, password)
+          : await window.SimAuth.signIn(email, password);
+        if (!result.ok) {
+          setBusy(false);
+          showMessage(result.message);
+        }
+      });
+      els.loginPanel.querySelectorAll("[data-auth-mode]").forEach(button => {
+        button.addEventListener("click", () => {
+          authMode = button.dataset.authMode;
+          renderSignIn();
+        });
+      });
+      const reset = $("authReset");
+      if (reset) {
+        reset.addEventListener("click", async () => {
+          const email = $("authEmail").value;
+          if (!email.trim()) { showMessage("Enter your email first, then click Forgot password."); return; }
+          const result = await window.SimAuth.resetPassword(email);
+          showMessage(result.ok ? "If that email has an account, a reset link is on its way." : result.message, result.ok ? "info" : "error");
+        });
+      }
+      const first = creating ? $("authName") : $("authEmail");
+      if (first) first.focus();
+    }
+
     function renderLogin() {
       if (!els.loginPanel) return;
-      function enterRole(account) {
+      function enterRole(roleAccount) {
+        const authApi = window.SimAuth;
+        const account = { ...roleAccount, name: authApi && authApi.user ? authApi.displayName : roleAccount.name };
+        if (authApi && authApi.user) authApi.saveProfile({ lastRole: account.role }).catch(() => {});
         state.user = account;
         state.role = account.role;
         state.loggedIn = true;
@@ -2820,7 +3576,14 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         renderTerminal();
         showPage(roleAccess[state.role].home);
         logAction(`Role login and handoff received: ${account.role}`, account.name);
-        openRoleBriefing(account);
+        if (!state.scenarioStarted) {
+          restoreExerciseForRole().then(restored => {
+            if (restored) {
+              renderLogin();
+              showPage("warroom");
+            }
+          });
+        }
         renderAI("next");
         return;
         if (state.role === "Incident Commander") {
@@ -2858,80 +3621,41 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         renderAI("next");
       }
       if (!state.loggedIn) {
-        const selectedAccount = state.selectedLoginRole ? demoAccounts[state.selectedLoginRole] : null;
-        const selectedDetails = selectedAccount ? roleLandingDetails(selectedAccount.role) : null;
-        const landingMetrics = [
-          ["Risk", state.risk, "%", "Active"],
-          ["Evidence", state.evidence, "%", "Building"],
-          ["Roles", Object.keys(demoAccounts).length, "", "Ready"],
-          ["Signals", phases[0].feed.length, "", "Live"]
-        ];
         els.loginPanel.className = "panel login-panel";
         document.body.classList.remove("is-logged-in");
         document.body.classList.remove("is-commander");
         document.body.classList.remove("is-appsec");
         document.body.classList.remove("is-legal");
         delete document.body.dataset.activePage;
+        const authApi = window.SimAuth;
+        if (!authApi || !authApi.ready) {
+          els.loginPanel.innerHTML = `
+          <section class="landing-card" aria-label="Checking sign-in" aria-busy="true">
+            <h2>Sign in</h2>
+            <p class="landing-intro">Checking your sign-in…</p>
+          </section>`;
+          return;
+        }
+        if (!authApi.user) {
+          renderSignIn();
+          return;
+        }
         els.loginPanel.innerHTML = `
           <section class="landing-card" aria-label="Choose incident response workspace">
             <h2>Choose your role</h2>
-            <p class="landing-intro">Select a workspace to enter the simulation.</p>
+            <p class="landing-intro">Signed in as <b>${escapeHtml(authApi.displayName)}</b>. Pick a workspace to enter the simulation.</p>
             <div class="demo-accounts">${Object.values(demoAccounts).map(account => {
               const details = roleLandingDetails(account.role);
-              return `<button class="demo-account ${selectedAccount?.username === account.username ? "selected" : ""}" type="button" data-demo-user="${account.username}" aria-label="Enter ${details.title} workspace"><span class="role-icon">${details.icon}</span><b>${details.title}</b><span class="role-focus">${details.focus}</span><span class="role-arrow">→</span></button>`;
+              return `<button class="demo-account" type="button" data-demo-user="${account.username}" aria-label="Enter ${details.title} workspace"><span class="role-icon">${details.icon}</span><b>${details.title}</b><span class="role-focus">${details.focus}</span><span class="role-arrow">→</span></button>`;
             }).join("")}</div>
-            <div class="landing-matrix" id="landingMatrix" aria-label="Live simulator readiness matrix">
-              <div class="matrix-row matrix-head"><span>Metric</span><span>Value</span><span>Status</span></div>
-              ${landingMetrics.map(metric => `<div class="matrix-row">
-                <span>${metric[0]}</span>
-                <strong><span class="count-up" data-count-to="${metric[1]}" data-count-suffix="${metric[2]}">0${metric[2]}</span></strong>
-                <span><i class="matrix-check" aria-hidden="true">&#10003;</i>${metric[3]}</span>
-              </div>`).join("")}
-            </div>
-          </section>
-          ${selectedAccount ? `<div class="login-modal-backdrop" data-login-close>
-            <form class="credential-panel login-modal" id="credentialLogin" aria-label="${selectedDetails.title} workspace access">
-                <button class="login-modal-close" type="button" data-login-close aria-label="Close access dialog">&times;</button>
-                <div class="credential-header"><b>${selectedDetails.title}</b><span class="small">Workspace access required before the role briefing is shown.</span></div>
-                <div class="login-field">
-                  <label for="loginPassword">Access code</label>
-                  <input id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="Enter training access code">
-                </div>
-                <div class="credential-actions">
-                  <button class="btn primary" type="submit">Open ${selectedDetails.title} workspace</button>
-                </div>
-                <div class="login-error" id="loginError"></div>
-                <p class="landing-hint">Training mode accepts any access code with 4 or more characters.</p>
-              </form>
-            </div>` : ""}`;
-        animateCountUps(els.loginPanel);
+            <button class="auth-link" type="button" id="landingSignOut">Sign out</button>
+          </section>`;
         els.loginPanel.querySelectorAll("[data-demo-user]").forEach(button => {
           button.addEventListener("click", () => {
-            state.selectedLoginRole = button.dataset.demoUser;
-            renderLogin();
+            enterRole(demoAccounts[button.dataset.demoUser]);
           });
         });
-        const form = $("credentialLogin");
-        if (form && selectedAccount) {
-          const passwordInput = $("loginPassword");
-          const error = $("loginError");
-          form.addEventListener("submit", event => {
-            event.preventDefault();
-            if (passwordInput.value.trim().length < 4) {
-              error.textContent = "Access code must contain at least 4 characters.";
-              return;
-            }
-            enterRole(selectedAccount);
-          });
-          passwordInput.focus();
-          els.loginPanel.querySelectorAll("[data-login-close]").forEach(closeTarget => {
-            closeTarget.addEventListener("click", event => {
-              if (event.target !== closeTarget && closeTarget.classList.contains("login-modal-backdrop")) return;
-              state.selectedLoginRole = null;
-              renderLogin();
-            });
-          });
-        }
+        $("landingSignOut").addEventListener("click", () => authApi.signOut());
         return;
       }
       els.loginPanel.className = "panel login-panel signed-in";
@@ -2942,8 +3666,13 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       document.body.classList.toggle("is-legal", state.role === "Legal/Compliance");
       const account = state.user || { name: state.role, accessLevel: "Incident Response", shift: "Active", clearance: "IR" };
       els.loginPanel.innerHTML = `
-        <div><span class="session-badge">Workspace active</span><p class="small">Welcome, ${account.name}. Role: ${state.role}. Access level: ${account.accessLevel}. Assignment: INC-2026-0812 / Severity HIGH.</p></div>
-        <button class="btn ghost" id="switchRoleBtn" type="button">Switch role</button>`;
+        <div class="session-summary"><b>${escapeHtml(account.name)}</b><span>${state.role}</span><span>${state.scenarioStarted ? escapeHtml(state.scenarioTitle) : "No scenario running"} · ${state.difficulty}</span></div>
+        <button class="btn ghost" id="switchRoleBtn" type="button">Switch role</button>
+        <button class="btn ghost" id="signOutBtn" type="button">Sign out</button>`;
+      $("signOutBtn").addEventListener("click", () => {
+        if (state.scenarioStarted) saveExerciseState(false, true);
+        if (window.SimAuth) window.SimAuth.signOut();
+      });
       $("switchRoleBtn").addEventListener("click", () => {
         clearSavedSession();
         state.loggedIn = false;
@@ -3369,18 +4098,68 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       renderRealScene();
     }
 
+    // Page addresses: each page has its own path (…/siem, …/dashboard) instead of index.html.
+    const ROUTE_BASE = window.location.pathname.replace(/[^/]*$/, "");
+    const PAGE_SLUGS = {
+      scenarios: "scenarios",
+      warroom: "dashboard",
+      wafalert: "waf-alert",
+      attackmap: "attack-map",
+      terminal: "terminal",
+      inbox: "inbox",
+      siem: "siem",
+      evidence: "evidence",
+      hypotheses: "hypotheses",
+      killlab: "kill-chain",
+      assets: "assets",
+      appsec: "appsec",
+      legal: "legal",
+      approvals: "approvals",
+      comms: "comms",
+      ai: "copilot",
+      reportbuilder: "report"
+    };
+    const SLUG_PAGES = Object.fromEntries(Object.entries(PAGE_SLUGS).map(([page, slug]) => [slug, page]));
+    let restoringFromHistory = false;
+
+    function pageFromLocation() {
+      const slug = window.location.pathname.slice(ROUTE_BASE.length).replace(/\/$/, "");
+      return SLUG_PAGES[slug] || null;
+    }
+
+    function syncAddress(page, replace) {
+      const slug = state.loggedIn ? (PAGE_SLUGS[page] || "") : "";
+      const target = ROUTE_BASE + slug;
+      if (window.location.pathname === target) return;
+      if (replace) window.history.replaceState({ page }, "", target);
+      else window.history.pushState({ page }, "", target);
+    }
+
+    window.addEventListener("popstate", () => {
+      restoringFromHistory = true;
+      showPage(pageFromLocation() || (state.scenarioStarted ? "warroom" : "scenarios"));
+      restoringFromHistory = false;
+    });
+
     function showPage(page) {
       if (!state.loggedIn) page = "roles";
       if (state.loggedIn && page === "roles") page = roleAccess[state.role].home;
+      if (state.loggedIn && !state.scenarioStarted && page !== "scenarios") page = "scenarios";
       if (state.loggedIn && !roleAccess[state.role].pages.includes(page)) page = roleAccess[state.role].home;
       if (state.loggedIn && state.role === "SOC Analyst" && page === "wafalert" && !state.wafAlertOpened) {
         state.wafAlertOpened = true;
         logAction("Opened WAF alert investigation workspace");
       }
+      const previousPage = document.body.dataset.activePage;
       document.body.dataset.activePage = page;
-      document.querySelectorAll(".nav-btn").forEach(button => {
+      syncAddress(page, restoringFromHistory || !previousPage || previousPage === page);
+      const scenarioIdle = state.loggedIn && !state.scenarioStarted;
+      document.body.classList.toggle("scenario-idle", scenarioIdle);
+      updateResumeButton();
+      document.querySelectorAll(".nav-btn[data-page]").forEach(button => {
         const allowed = state.loggedIn && roleAccess[state.role].pages.includes(button.dataset.page);
         button.classList.toggle("is-hidden-for-role", !allowed);
+        button.disabled = scenarioIdle && button.dataset.page !== "scenarios";
         button.classList.toggle("active", button.dataset.page === page);
       });
       if (els.inboxNavBtn) els.inboxNavBtn.textContent = state.role === "Incident Commander" ? "Incident Updates" : "SOC Inbox";
@@ -3408,6 +4187,10 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         renderKillGame();
       }
       if (page === "inbox") renderSocInbox();
+      if (page === "scenarios") renderScenarioSelection();
+      if (page === "siem") renderSiem();
+      if (page === "hypotheses") renderHypotheses();
+      if (page === "assets") renderAssetsAndTasks();
       if (page === "appsec") renderAppSec();
       if (page === "legal") renderLegal();
       if (page === "approvals") renderApprovals();
@@ -3721,6 +4504,19 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       state.selectedLoginRole = null;
       state.user = keepLoggedIn ? currentUser : null;
       state.role = keepLoggedIn ? currentRole : "SOC Analyst";
+      state.playerKnowledge = { initialFacts: [], unknowns: [] };
+      state.runtimeHypotheses = [];
+      state.runtimeIocs = [];
+      state.runtimeAssets = [];
+      state.runtimeServices = [];
+      state.runtimeTasks = [];
+      state.hypothesisOverrides = {};
+      state.siemQuery = "search src_ip=\"198.51.100.24\"";
+      state.siemResults = null;
+      state.selectedSiemEventId = null;
+      state.evidenceRecords = {};
+      state.customHypotheses = [];
+      state.notificationHistory = [];
       state.answeredMessages = {};
       state.selectedEvidence = {};
       state.collectedEvidence = {};
@@ -3774,7 +4570,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       state.loss = 0;
       state.history = [];
       state.actionTimeline = [
-        { time: "09:12", actor: "System", action: "WAF alert received for customer-portal-prod" }
+        { time: "09:12", actor: "System", action: `${state.scenarioTitle || "Scenario"} initialized` }
       ];
       state.evidenceNotes = {};
       state.commanderAccepted = false;
@@ -3800,6 +4596,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       state.legalDecisionRecorded = false;
       state.legalClockStartedAt = null;
       state.legalComms = {};
+      initializeScenarioRuntime();
       if (els.pauseSimulationBtn) els.pauseSimulationBtn.textContent = "Pause simulation";
       if (els.demoSpeedSelect) els.demoSpeedSelect.value = "1";
       els.report.className = "panel report";
@@ -3808,6 +4605,10 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       renderLogin();
       renderRoles();
       renderComms();
+      renderScenarioSelection();
+      renderSiem();
+      renderHypotheses();
+      renderAssetsAndTasks();
       renderReportBuilder();
       showPage(keepLoggedIn ? "warroom" : "roles");
     }
@@ -4279,7 +5080,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       }
     });
 
-    document.querySelectorAll(".nav-btn").forEach(button => {
+    document.querySelectorAll(".nav-btn[data-page]").forEach(button => {
       button.addEventListener("click", () => showPage(button.dataset.page));
     });
     document.querySelectorAll("[data-page-shortcut]").forEach(button => {
@@ -4536,13 +5337,55 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
       state.paused = !state.paused;
       els.pauseSimulationBtn.textContent = state.paused ? "Resume simulation" : "Pause simulation";
       logAction(state.paused ? "Simulation paused for demo" : "Simulation resumed");
+      if (state.scenarioStarted) saveExerciseState(false, true);
       toast(state.paused ? "Simulation paused" : "Simulation resumed", state.paused ? "Incident clock and attacker movement are stopped." : `Demo speed ${state.demoSpeed}x active.`);
     });
+    if (els.saveExerciseBtn) els.saveExerciseBtn.addEventListener("click", () => saveExerciseState(true));
+    if (els.resumeExerciseBtn) els.resumeExerciseBtn.addEventListener("click", resumeExerciseState);
     els.demoSpeedSelect.addEventListener("change", () => {
       state.demoSpeed = Number(els.demoSpeedSelect.value);
       logAction(`Demo speed changed to ${state.demoSpeed}x`);
       toast("Demo speed updated", `Incident pacing is now ${state.demoSpeed}x.`);
     });
+    if (els.scenarioDifficulty) els.scenarioDifficulty.addEventListener("change", () => {
+      state.difficulty = els.scenarioDifficulty.value;
+      state.siemResults = null;
+      if (!state.scenarioStarted) initializeScenarioRuntime();
+      renderScenarioSelection();
+    });
+    if (els.siemQueryForm) els.siemQueryForm.addEventListener("submit", event => {
+      event.preventDefault();
+      runSiemQuery(els.siemQueryInput.value);
+    });
+    if (els.addHypothesisBtn) els.addHypothesisBtn.addEventListener("click", addCustomHypothesis);
+    if (els.newHypothesisTitle) els.newHypothesisTitle.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        addCustomHypothesis();
+      }
+    });
+    // Terminal suggestions put a command in the prompt; the student presses Run.
+    document.querySelectorAll("[data-terminal-command]").forEach(button => {
+      button.addEventListener("click", () => {
+        if (!els.socCommandInput) return;
+        els.socCommandInput.value = button.dataset.terminalCommand;
+        els.socCommandInput.focus();
+      });
+    });
+
+    if (els.socCommandRun && els.socCommandInput) {
+      els.socCommandRun.addEventListener("click", () => {
+        runSocCommand(els.socCommandInput.value);
+        els.socCommandInput.value = "";
+      });
+      els.socCommandInput.addEventListener("keydown", event => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          runSocCommand(els.socCommandInput.value);
+          els.socCommandInput.value = "";
+        }
+      });
+    }
     els.contextMenu.querySelectorAll("button").forEach(button => button.addEventListener("click", () => {
       const action = button.dataset.contextAction;
       if (action === "evidence") collectEvidence(state.contextEvidenceId);
@@ -4577,6 +5420,12 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
       ".tool-step",
       ".ready-row",
       ".log-row",
+      ".scenario-card",
+      ".asset-state-card",
+      ".hypothesis-card",
+      ".service-row",
+      ".task-row",
+      ".query-chip",
       ".status-light",
       ".heat-row",
       ".inbox-alert",
@@ -4683,7 +5532,15 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
       cards.forEach(card => observer.observe(card));
     }
 
-    restoreSavedSession();
+    initializeScenarioRuntime();
+    if (simulationTools.loadCatalog) {
+      simulationTools.loadCatalog().then(catalog => {
+        scenarioCatalog = catalog;
+        renderScenarioSelection();
+      });
+    }
+    // The workspace is restored only after Firebase confirms who is signed in (see "simauth:change").
+    let initialRoutePage = pageFromLocation();
     renderPhase();
     renderLogin();
     renderObjective();
@@ -4697,11 +5554,103 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
     renderReportBuilder();
     renderSocInbox();
     renderKillGame();
+    renderScenarioSelection();
+    renderSiem();
+    renderHypotheses();
+    renderAssetsAndTasks();
     renderAppSec();
     renderLegal();
     renderApprovals();
     renderRecentActions();
-    if (state.loggedIn) showPage("warroom");
+    function restoreRoleFromProfile(profile, progress) {
+      // The role of a running saved exercise wins; otherwise the last role picked.
+      const role = progress?.state?.scenarioStarted && progress.state.role ? progress.state.role : profile && profile.lastRole;
+      const account = role ? Object.values(demoAccounts).find(item => item.role === role) : null;
+      if (!account) return;
+      state.user = account;
+      state.role = account.role;
+      state.loggedIn = true;
+      state.selectedLoginRole = null;
+      saveSession(account);
+    }
+
+    async function restoreExerciseForRole() {
+      let payload = null;
+      let source = "this browser";
+      try { payload = JSON.parse(window.localStorage.getItem(exerciseKey()) || "null"); } catch (error) { payload = null; }
+      if (!payload?.state && window.SimAuth && window.SimAuth.user) {
+        try {
+          payload = await window.SimAuth.loadProgress();
+          source = "your account";
+        } catch (error) {
+          payload = null;
+        }
+      }
+      if (!payload?.state || !payload.state.scenarioStarted || payload.state.role !== state.role) return false;
+      const restored = applySavedExercise(payload, source, true);
+      if (restored) toast("Welcome back", `${state.scenarioTitle} picked up where you left off.`);
+      return Boolean(restored);
+    }
+
+    let authRun = 0;
+    function finishRestoring() {
+      document.documentElement.classList.remove("restoring");
+    }
+    window.setTimeout(finishRestoring, 8000);
+
+    window.addEventListener("simauth:change", async () => {
+      const authApi = window.SimAuth;
+      const run = ++authRun;
+      if (!authApi.user) {
+        // Signing out keeps the remembered role for this account; it is tied to the account ID.
+        state.loggedIn = false;
+        state.user = null;
+        state.selectedLoginRole = null;
+        state.scenarioStarted = false;
+        authMode = "signin";
+        renderLogin();
+        showPage("roles");
+        finishRestoring();
+        return;
+      }
+      if (!state.loggedIn) restoreSavedSession();
+      if (!state.loggedIn) {
+        try {
+          const [profile, progress] = await Promise.all([authApi.loadProfile(), authApi.loadProgress().catch(() => null)]);
+          restoreRoleFromProfile(profile, progress);
+        } catch (error) { /* role picker instead */ }
+        if (run !== authRun) return;
+      }
+      if (state.loggedIn) {
+        state.user = { ...state.user, name: authApi.displayName };
+        authApi.saveProfile({ lastRole: state.role }).catch(() => {});
+        if (!state.scenarioStarted) await restoreExerciseForRole();
+        if (run !== authRun) return;
+        renderLogin();
+        const target = initialRoutePage || (state.scenarioStarted ? "warroom" : "scenarios");
+        initialRoutePage = null;
+        showPage(target);
+      } else {
+        renderLogin();
+        showPage("roles");
+      }
+      finishRestoring();
+    });
+
+    // Autosave: to this browser every 10 seconds and when the page is left,
+    // and to the account about once a minute while an exercise is running.
+    function autosaveExercise(forceCloud) {
+      if (!state.loggedIn || !state.scenarioStarted) return;
+      const cloudDue = forceCloud || Date.now() - lastCloudSaveAt > 60000;
+      saveExerciseState(false, cloudDue);
+    }
+    window.setInterval(() => autosaveExercise(false), 10000);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") autosaveExercise(true);
+    });
+    window.addEventListener("pagehide", () => autosaveExercise(true));
+
+    if (window.SimAuth && window.SimAuth.ready) window.dispatchEvent(new CustomEvent("simauth:change"));
     initInteractiveCards();
     initLandingMotion();
     requestAnimationFrame(drawMap);
