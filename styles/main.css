@@ -6829,3 +6829,40 @@
       display: grid;
       gap: 12px;
     }
+
+    /* Sign-in: "Forgot password?" sits with the Password label; account switch below the button */
+    .auth-field-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .auth-field-head .auth-link { padding: 0; }
+
+    .auth-card { gap: 20px; }
+
+    .auth-form { gap: 16px; }
+
+    .auth-links {
+      align-items: baseline;
+      gap: 6px;
+      padding-top: 20px;
+      border-top: 1px solid rgba(255, 255, 255, .1);
+    }
+
+    .auth-links-text {
+      color: rgba(235, 235, 235, .65);
+      font-size: 13px;
+    }
+
+    /* A badge or tag row directly above a title gets its own line and 8px of space */
+    body.is-logged-in :is(.status-badge, .scenario-status, .pill-row, .severity-badge, .risk-badge) + :is(h2, h3, h4, strong, b) {
+      display: block;
+      margin-top: 8px;
+    }
+
+    body.is-logged-in .hypothesis-card .status-badge,
+    body.is-logged-in .status-badge {
+      display: inline-block;
+    }
