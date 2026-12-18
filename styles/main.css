@@ -6866,3 +6866,83 @@
     body.is-logged-in .status-badge {
       display: inline-block;
     }
+
+    /* ===== Cards: bigger text, one rhythm =====
+       Title 19px · body 16px · secondary 15px · labels and badges 12px.
+       Inside a card: 8px between a title and its text, 12px between groups. */
+    body.is-logged-in .dashboard :is(.workspace-card, .card:not(.panel), .detail-box, .brief-card,
+      .report-preview, .scenario-card, .hypothesis-card, .asset-state-card, .message-card, .request-card,
+      .doc-card, .tradeoff-card, .command-card, .rec-card, .confidence-panel, .outcome) {
+      font-size: 16px;
+      line-height: 1.55;
+      gap: 12px;
+    }
+
+    /* Card titles */
+    body.is-logged-in .dashboard :is(.workspace-card, .detail-box, .brief-card, .report-preview, .scenario-card,
+      .hypothesis-card, .asset-state-card, .message-card, .request-card, .doc-card, .tradeoff-card,
+      .command-card, .rec-card, .confidence-panel) > :is(h3, h4),
+    body.is-logged-in .dashboard :is(.hypothesis-card, .scenario-card) :is(h3, h4) {
+      font-size: 19px;
+      line-height: 1.3;
+    }
+
+    /* Body and secondary text inside cards */
+    body.is-logged-in .dashboard :where(.workspace-card, .card:not(.panel), .detail-box, .brief-card,
+      .report-preview, .scenario-card, .hypothesis-card, .asset-state-card, .message-card, .request-card,
+      .doc-card, .tradeoff-card, .command-card, .rec-card, .confidence-panel, .outcome, .choice, .evidence-pick,
+      .feed-item, .tool-step) :is(p, .small, span.small, dd, li) {
+      font-size: 15px;
+      line-height: 1.55;
+    }
+
+    body.is-logged-in .dashboard .hypothesis-card > span.small { display: block; }
+
+    /* Labels, badges and times: never below 12px */
+    body.is-logged-in :is(.status-badge, .risk-badge, .session-badge, .inbox-row-action, .row-value.is-status) {
+      font-size: 12px;
+    }
+
+    body.is-logged-in .dashboard :is(.card.metric > .small, .metric > span.small, dt, .feed-item .time, .incident-clock) {
+      font-size: 12px;
+    }
+
+    body.is-logged-in .dashboard .scenario-facts dt { font-size: 13px; }
+    body.is-logged-in .dashboard .scenario-facts dd { font-size: 15px; }
+
+    /* Inbox alerts: clear steps between title, meta and detail */
+    body.is-logged-in .dashboard .inbox-content { gap: 8px; }
+    body.is-logged-in .dashboard .inbox-title-row b { font-size: 17px; }
+    body.is-logged-in .dashboard .inbox-meta { font-size: 14px; gap: 12px; }
+    body.is-logged-in .dashboard .inbox-detail { font-size: 16px; line-height: 1.55; }
+    body.is-logged-in .dashboard .inbox-time { font-size: 15px; }
+
+    /* Rows with a name over a description */
+    body.is-logged-in .dashboard .tool-step { gap: 6px; }
+    body.is-logged-in .dashboard .tool-step b { font-size: 16px; }
+    body.is-logged-in .dashboard .tool-step p { font-size: 15px; line-height: 1.5; }
+
+    /* Choice and evidence cards */
+    body.is-logged-in .dashboard :is(.choice, .evidence-pick) { font-size: 16px; line-height: 1.5; gap: 8px; }
+    body.is-logged-in .dashboard :is(.choice, .evidence-pick) :is(b, strong) { font-size: 16px; }
+
+    /* Feed cards */
+    body.is-logged-in .dashboard .feed-item { font-size: 16px; line-height: 1.5; }
+
+    /* Status rows */
+    body.is-logged-in .ready-row { font-size: 15px; }
+
+    /* Metric values */
+    body.is-logged-in .dashboard .card.metric > strong { font-size: 20px; }
+
+    /* "Forgot password?" sits under the password box, on the right */
+    .auth-forgot {
+      justify-self: end;
+      padding: 0;
+    }
+
+    /* Metric labels stay small labels */
+    body.is-logged-in .dashboard .card.metric > span.small {
+      font-size: 12px;
+      line-height: 1.4;
+    }
