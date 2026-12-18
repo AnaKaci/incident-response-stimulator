@@ -1321,6 +1321,15 @@
       return state.terminalLines.some(line => line.includes("12 events found") || (/\bevents matched\b/.test(line) && line.includes("198.51.100.24")));
     }
 
+    // Status rows: short all-caps statuses (PENDING, NOT ESTABLISHED) show as badges;
+    // IDs, numbers and longer values stay plain text. A trailing check mark in the data is dropped:
+    // the row's own icon already says it is done.
+    function rowValue(value) {
+      const text = String(value).replace(/\s*✓\s*$/, "").trim();
+      const isStatus = text.length <= 28 && /^[A-Z][A-Z /\-–]*$/.test(text);
+      return `<span class="row-value${isStatus ? " is-status" : ""}">${text}</span>`;
+    }
+
     function objectiveItems() {
       if (state.role === "AppSec Engineer") {
         return [
@@ -1814,7 +1823,7 @@
         ["CTO", state.commandComms.cto ? "Briefed" : "Awaiting briefing"]
       ].map(item => `<div class="stakeholder-row"><b>${item[0]}</b><span>${item[1]}</span></div>`).join("");
       els.commanderTimeline.innerHTML = state.actionTimeline.slice(-6).reverse().map(item => `<div class="timeline-row"><b>${item.time}</b><span>${item.actor}: ${item.action}</span></div>`).join("");
-      els.commanderDecisionLog.innerHTML = state.actionTimeline.filter(item => item.actor.includes("Commander") || item.action.includes("Command") || item.action.includes("containment") || item.action.includes("evidence")).slice(-6).reverse().map(item => `<div class="timeline-row"><b>${item.time}</b><span>${item.action}</span></div>`).join("") || `<div class="ready-row"><span>?</span><span>No commander decisions yet.</span></div>`;
+      els.commanderDecisionLog.innerHTML = state.actionTimeline.filter(item => item.actor.includes("Commander") || item.action.includes("Command") || item.action.includes("containment") || item.action.includes("evidence")).slice(-6).reverse().map(item => `<div class="timeline-row"><b>${item.time}</b><span>${item.action}</span></div>`).join("") || `<div class="ready-row pending"><span class="row-mark" aria-hidden="true"></span><span>No commander decisions yet.</span></div>`;
       if (els.commanderBriefings) {
         els.commanderBriefings.innerHTML = [
           ["SOC", `Confidence ${confidence}%; awaiting containment direction.`],
@@ -2013,17 +2022,17 @@
           ["Code diff", state.appsecPatchApplied, "PATCH-204 replaces concatenation with bound parameter."],
           ["Regression results", state.patchTested, "Normal lookup, invalid ID, and SQLi payload tests passed."]
         ];
-        els.evidenceLogRows.innerHTML = chain.map((item, index) => `<button class="log-row ${item[1] ? "collected" : "suspicious"}" type="button" data-appsec-evidence-step="${index}">
-          ${item[0]} — ${item[2]}
+        els.evidenceLogRows.innerHTML = chain.map((item, index) => `<button class="log-row chain-row ${item[1] ? "collected" : "suspicious"}" type="button" data-appsec-evidence-step="${index}">
+          <b>${item[0]}</b><span>${item[2]}</span>
         </button>`).join("");
         els.eventInspector.innerHTML = `<div class="report-section"><strong>AppSec Evidence Chain</strong><span>HTTP payload → application code → SQL query → code diff → regression tests.</span></div>
-          <div class="ready-row ${state.appsecExploitReproduced ? "done" : ""}"><span>${state.appsecExploitReproduced ? "✓" : "?"}</span><span>Exploit reproduction evidence</span></div>
-          <div class="ready-row ${state.appsecRootCauseConfirmed ? "done" : ""}"><span>${state.appsecRootCauseConfirmed ? "✓" : "?"}</span><span>Root cause evidence</span></div>
-          <div class="ready-row ${state.patchTested ? "done" : ""}"><span>${state.patchTested ? "✓" : "?"}</span><span>Patch validation evidence</span></div>
+          <div class="ready-row ${state.appsecExploitReproduced ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span>Exploit reproduction evidence</span></div>
+          <div class="ready-row ${state.appsecRootCauseConfirmed ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span>Root cause evidence</span></div>
+          <div class="ready-row ${state.patchTested ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span>Patch validation evidence</span></div>
           <div class="actions"><button class="btn primary" type="button" data-page-shortcut="appsec">Open remediation workflow</button><button class="btn" type="button" data-page-shortcut="reportbuilder">Open remediation report</button></div>`;
         els.collectedEvidenceList.innerHTML = chain.filter(item => item[1]).length
-          ? chain.filter(item => item[1]).map(item => `<div class="ready-row done"><span>✓</span><span>${item[0]}: ${item[2]}</span></div>`).join("")
-          : `<div class="ready-row"><span>?</span><span>No AppSec evidence generated yet. Start in the remediation workspace.</span></div>`;
+          ? chain.filter(item => item[1]).map(item => `<div class="ready-row done"><span class="row-mark" aria-hidden="true"></span><span>${item[0]}: ${item[2]}</span></div>`).join("")
+          : `<div class="ready-row pending"><span class="row-mark" aria-hidden="true"></span><span>No AppSec evidence generated yet. Start in the remediation workspace.</span></div>`;
         els.eventInspector.querySelectorAll("[data-page-shortcut]").forEach(button => button.addEventListener("click", () => showPage(button.dataset.pageShortcut)));
         return;
       }
@@ -2036,11 +2045,11 @@
           ["Communication approval", Object.keys(state.legalComms).length >= 2, "External/internal wording reviewed."],
           ["Legal decision", state.reportReadiness >= 85, "Compliance report ready."]
         ];
-        els.evidenceLogRows.innerHTML = chain.map(item => `<button class="log-row ${item[1] ? "collected" : "suspicious"}" type="button">${item[0]} — ${item[2]}</button>`).join("");
+        els.evidenceLogRows.innerHTML = chain.map(item => `<button class="log-row chain-row ${item[1] ? "collected" : "suspicious"}" type="button"><b>${item[0]}</b><span>${item[2]}</span></button>`).join("");
         els.eventInspector.innerHTML = `<div class="report-section"><strong>Compliance Decision Chain</strong><span>Security incident → personal data involved → exposure assessment → risk to individuals → notification threshold → legal decision → communication approval.</span></div>
-          ${chain.map(item => `<div class="ready-row ${item[1] ? "done" : ""}"><span>${item[1] ? "✓" : "?"}</span><span>${item[0]}</span></div>`).join("")}
+          ${chain.map(item => `<div class="ready-row ${item[1] ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span>${item[0]}</span></div>`).join("")}
           <div class="actions"><button class="btn primary" type="button" data-page-shortcut="legal">Open assessment</button><button class="btn" type="button" data-page-shortcut="reportbuilder">Open compliance report</button></div>`;
-        els.collectedEvidenceList.innerHTML = chain.filter(item => item[1]).map(item => `<div class="ready-row done"><span>✓</span><span>${item[0]} preserved in legal record</span></div>`).join("") || `<div class="ready-row"><span>?</span><span>No compliance decision evidence preserved yet.</span></div>`;
+        els.collectedEvidenceList.innerHTML = chain.filter(item => item[1]).map(item => `<div class="ready-row done"><span class="row-mark" aria-hidden="true"></span><span>${item[0]} preserved in legal record</span></div>`).join("") || `<div class="ready-row pending"><span class="row-mark" aria-hidden="true"></span><span>No compliance decision evidence preserved yet.</span></div>`;
         els.eventInspector.querySelectorAll("[data-page-shortcut]").forEach(button => button.addEventListener("click", () => showPage(button.dataset.pageShortcut)));
         return;
       }
@@ -2061,7 +2070,7 @@
         });
       });
       const collected = evidenceGameRows.filter(row => state.collectedEvidence[row.id]);
-      els.collectedEvidenceList.innerHTML = collected.length ? collected.map(row => `<div class="ready-row done"><span>✓</span><span>${row.id} ${row.source}: ${row.text}</span></div>`).join("") : `<div class="ready-row"><span>?</span><span>No evidence collected yet.</span></div>`;
+      els.collectedEvidenceList.innerHTML = collected.length ? collected.map(row => `<div class="ready-row done"><span class="row-mark" aria-hidden="true"></span><span>${row.id} ${row.source}: ${row.text}</span></div>`).join("") : `<div class="ready-row pending"><span class="row-mark" aria-hidden="true"></span><span>No evidence collected yet.</span></div>`;
       renderCollectedEvidenceCards(collected);
       renderEventInspector();
     }
@@ -2126,7 +2135,7 @@
       if (!els.eventInspector) return;
       const row = evidenceGameRows.find(item => item.id === state.selectedEvidenceRow);
       if (!row) {
-        els.eventInspector.innerHTML = `<div class="ready-row"><span>?</span><span>Select a log event to inspect indicators and actions.</span></div>`;
+        els.eventInspector.innerHTML = `<div class="ready-row pending"><span class="row-mark" aria-hidden="true"></span><span>Select a log event to inspect indicators and actions.</span></div>`;
         return;
       }
       const score = row.suspicious ? 87 : 18;
@@ -2134,7 +2143,7 @@
         <div class="report-section"><strong>${row.id} / ${row.source}</strong><span>${row.text}</span></div>
         <div class="report-section"><strong>Event facts</strong><span>Source IP: ${row.ip} | Host: ${row.sourceHost} | Time: ${row.time} | Related events: ${evidenceGameRows.filter(item => item.ip === row.ip && item.id !== row.id).length}</span></div>
         <div class="report-section"><strong>Analyst interpretation</strong><span>${row.details}</span></div>
-        <div class="ready-row ${row.suspicious ? "done" : ""}"><span>${row.suspicious ? "✓" : "?"}</span><span>Suspicion score: ${score}%</span></div>
+        <div class="ready-row ${row.suspicious ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span>Suspicion score: ${score}%</span></div>
         <button class="btn primary" type="button" data-inspector-action="add">Add to case</button>
         <button class="btn" type="button" data-inspector-action="ip">Pivot on IP</button>
         <button class="btn" type="button" data-inspector-action="db">Search database activity</button>
@@ -2406,17 +2415,17 @@
       if (!els.appsecCode) return;
       if (!appsecReady() && !state.appsecHandoffAccepted) {
         if (els.appsecHandoff) els.appsecHandoff.innerHTML = `
-          <div class="ready-row"><span>•</span><span><strong>AppSec Status:</strong> STANDBY</span></div>
-          <div class="ready-row"><span>•</span><span><strong>Incident:</strong> INC-2026-0812</span></div>
-          <div class="ready-row"><span>•</span><span><strong>Known technical signal:</strong> suspicious activity on /customers</span></div>
-          <div class="ready-row"><span>•</span><span><strong>SOC validation:</strong> ${socScoped() ? "SCOPED" : socValidated() ? "IN PROGRESS" : "PENDING"}</span></div>
-          <div class="ready-row"><span>?</span><span><strong>Assigned remediation:</strong> NONE</span></div>`;
+          <div class="ready-row info"><span class="row-mark" aria-hidden="true"></span><span class="row-label">AppSec Status</span>${rowValue(`STANDBY`)}</div>
+          <div class="ready-row info"><span class="row-mark" aria-hidden="true"></span><span class="row-label">Incident</span>${rowValue(`INC-2026-0812`)}</div>
+          <div class="ready-row info"><span class="row-mark" aria-hidden="true"></span><span class="row-label">Known technical signal</span>${rowValue(`suspicious activity on /customers`)}</div>
+          <div class="ready-row info"><span class="row-mark" aria-hidden="true"></span><span class="row-label">SOC validation</span>${rowValue(`${socScoped() ? "SCOPED" : socValidated() ? "IN PROGRESS" : "PENDING"}`)}</div>
+          <div class="ready-row pending"><span class="row-mark" aria-hidden="true"></span><span class="row-label">Assigned remediation</span>${rowValue(`NONE`)}</div>`;
         if (els.acceptAppsecHandoffBtn) {
           els.acceptAppsecHandoffBtn.disabled = true;
           els.acceptAppsecHandoffBtn.textContent = "No active handoff";
         }
         if (els.reproLab) {
-          els.reproLab.innerHTML = `<div class="ready-row"><span>?</span><span>No active handoff. You can review public incident context, but reproduction requires assignment.</span></div>
+          els.reproLab.innerHTML = `<div class="ready-row pending"><span class="row-mark" aria-hidden="true"></span><span>No active handoff. You can review public incident context, but reproduction requires assignment.</span></div>
             <div class="actions"><button class="btn" type="button" data-appsec-standby="context">Review public incident context</button><button class="btn" type="button" data-appsec-standby="asset">Inspect app ownership/build</button><button class="btn" type="button" data-appsec-standby="soc">Ask SOC for technical evidence</button></div>`;
           els.reproLab.querySelectorAll("[data-appsec-standby]").forEach(button => button.addEventListener("click", () => {
             const action = button.dataset.appsecStandby;
@@ -2431,8 +2440,8 @@
           }));
         }
         if (els.appsecCode) els.appsecCode.textContent = "Read-only context: affected application is customer-portal-prod / GET /customers?id=. Code inspection unlocks after AppSec handoff.";
-        if (els.patchBuilder) els.patchBuilder.innerHTML = `<div class="ready-row"><span>?</span><span>Patch actions gated until exploit reproduction and root cause confirmation.</span></div>`;
-        if (els.appsecTests) els.appsecTests.innerHTML = `<div class="ready-row"><span>?</span><span>Validation loop gated until a patch exists.</span></div>`;
+        if (els.patchBuilder) els.patchBuilder.innerHTML = `<div class="ready-row pending"><span class="row-mark" aria-hidden="true"></span><span>Patch actions gated until exploit reproduction and root cause confirmation.</span></div>`;
+        if (els.appsecTests) els.appsecTests.innerHTML = `<div class="ready-row pending"><span class="row-mark" aria-hidden="true"></span><span>Validation loop gated until a patch exists.</span></div>`;
         return;
       }
       const appsecResidualRisk = state.patchDeployed ? "VERY LOW" : state.patchTested && state.appsecPatchApplied ? "LOW" : state.appsecPatchApplied ? "MEDIUM" : "HIGH";
@@ -2470,7 +2479,7 @@
           ["Evidence attached", "WAF-1192, HTTP-8841, DB-8841"],
           ["Requested action", "Reproduce exploit, identify root cause, prepare remediation"],
           ["Handoff status", state.appsecHandoffAccepted ? "Handoff accepted ✓" : "Awaiting AppSec acceptance"]
-        ].map(item => `<div class="ready-row ${item[0] === "Handoff status" && state.appsecHandoffAccepted ? "done" : ""}"><span>${item[0] === "Handoff status" && state.appsecHandoffAccepted ? "✓" : "•"}</span><span><strong>${item[0]}:</strong> ${item[1]}</span></div>`).join("");
+        ].map(item => `<div class="ready-row ${item[0] === "Handoff status" && state.appsecHandoffAccepted ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span class="row-label">${item[0]}</span>${rowValue(`${item[1]}`)}</div>`).join("");
       }
       if (els.acceptAppsecHandoffBtn) {
         els.acceptAppsecHandoffBtn.textContent = state.appsecHandoffAccepted ? "Handoff accepted ✓" : "Accept handoff";
@@ -2537,7 +2546,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         ["SQL injection payload blocked", state.patchTested],
         ["Authorization behavior preserved", state.patchTested],
         ["Deployment request sent", state.appsecDeploymentRequested || state.patchDeployed]
-      ].map(item => `<div class="ready-row ${item[1] ? "done" : ""}"><span>${item[1] ? "✓" : "?"}</span><span>${item[0]}</span></div>`).join("");
+      ].map(item => `<div class="ready-row ${item[1] ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span>${item[0]}</span></div>`).join("");
       if (els.deploymentPackage) {
         els.deploymentPackage.innerHTML = [
           ...(state.patchDeployed ? [["✓ REMEDIATION COMPLETE", "Exploit no longer reproducible | 3/3 tests passed | Deployment approved | Residual risk: VERY LOW"]] : []),
@@ -2551,7 +2560,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
           ["Remediation", state.patchDeployed ? "Remediation complete ✓" : "Incomplete"]
         ].map(item => item[0].includes("REMEDIATION COMPLETE")
           ? `<div class="success-banner"><strong>${item[0]}</strong><span>${item[1]}</span></div>`
-          : `<div class="ready-row ${item[1].includes("passed") || item[1].includes("LOW") || item[1].includes("approved") || item[1].includes("no longer") || item[1].includes("Preserved") || item[1].includes("complete") ? "done" : ""}"><span>${item[1].includes("Blocked") || item[1].includes("Not") || item[1].includes("Awaiting") || item[1].includes("Incomplete") ? "?" : "✓"}</span><span><strong>${item[0]}:</strong> ${item[1]}</span></div>`).join("");
+          : `<div class="ready-row ${item[1].includes("passed") || item[1].includes("LOW") || item[1].includes("approved") || item[1].includes("no longer") || item[1].includes("Preserved") || item[1].includes("complete") ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span class="row-label">${item[0]}</span>${rowValue(`${item[1]}`)}</div>`).join("");
       }
     }
 
@@ -2559,20 +2568,20 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       if (!els.legalFacts) return;
       if (!legalReady() && !state.legalHandoffAccepted) {
         if (els.legalHandoff) els.legalHandoff.innerHTML = `
-          <div class="ready-row"><span>•</span><span><strong>Legal / Compliance:</strong> MONITORING</span></div>
-          <div class="ready-row"><span>?</span><span><strong>Personal data involvement:</strong> UNKNOWN</span></div>
-          <div class="ready-row"><span>?</span><span><strong>Confirmed affected subjects:</strong> UNKNOWN</span></div>
-          <div class="ready-row"><span>•</span><span><strong>External exfiltration:</strong> NOT ESTABLISHED</span></div>
-          <div class="ready-row"><span>?</span><span><strong>Notification assessment:</strong> NOT READY</span></div>`;
+          <div class="ready-row info"><span class="row-mark" aria-hidden="true"></span><span class="row-label">Legal / Compliance</span>${rowValue(`MONITORING`)}</div>
+          <div class="ready-row pending"><span class="row-mark" aria-hidden="true"></span><span class="row-label">Personal data involvement</span>${rowValue(`UNKNOWN`)}</div>
+          <div class="ready-row pending"><span class="row-mark" aria-hidden="true"></span><span class="row-label">Confirmed affected subjects</span>${rowValue(`UNKNOWN`)}</div>
+          <div class="ready-row info"><span class="row-mark" aria-hidden="true"></span><span class="row-label">External exfiltration</span>${rowValue(`NOT ESTABLISHED`)}</div>
+          <div class="ready-row pending"><span class="row-mark" aria-hidden="true"></span><span class="row-label">Notification assessment</span>${rowValue(`NOT READY`)}</div>`;
         if (els.acceptLegalHandoffBtn) {
           els.acceptLegalHandoffBtn.disabled = true;
           els.acceptLegalHandoffBtn.textContent = "No active legal handoff";
         }
         if (els.regClock) els.regClock.textContent = "NOT STARTED";
-        els.legalFacts.innerHTML = `<div class="ready-row"><span>?</span><span>Available context only. Role-specific legal actions require confirmed facts.</span></div>`;
+        els.legalFacts.innerHTML = `<div class="ready-row pending"><span class="row-mark" aria-hidden="true"></span><span>Available context only. Role-specific legal actions require confirmed facts.</span></div>`;
         if (els.dataClassificationGrid) els.dataClassificationGrid.innerHTML = `<div class="role-locked">Data classification unavailable until SOC/Commander provide confirmed incident facts.</div>`;
         if (els.exposureAssessment) {
-          els.exposureAssessment.innerHTML = `<div class="ready-row"><span>?</span><span>Exposure assessment pending confirmed scope.</span></div>
+          els.exposureAssessment.innerHTML = `<div class="ready-row pending"><span class="row-mark" aria-hidden="true"></span><span>Exposure assessment pending confirmed scope.</span></div>
             <div class="actions"><button class="btn" type="button" data-legal-standby="pii">Monitor PII indicators</button><button class="btn" type="button" data-legal-standby="facts">Request confirmed facts</button><button class="btn" type="button" data-legal-standby="wording">Review safe holding language</button></div>`;
           els.exposureAssessment.querySelectorAll("[data-legal-standby]").forEach(button => button.addEventListener("click", () => {
             const action = button.dataset.legalStandby;
@@ -2586,7 +2595,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
             renderRecentActions();
           }));
         }
-        if (els.notificationDecision) els.notificationDecision.innerHTML = `<div class="ready-row"><span>?</span><span>Notification decision pending evidence-backed facts.</span></div>`;
+        if (els.notificationDecision) els.notificationDecision.innerHTML = `<div class="ready-row pending"><span class="row-mark" aria-hidden="true"></span><span>Notification decision pending evidence-backed facts.</span></div>`;
         if (els.complianceMetrics) {
           els.complianceMetrics.innerHTML = [
             ["Breach status", "UNDER ASSESSMENT"],
@@ -2628,7 +2637,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
           ["Technical confidence", `${Math.round(commanderConfidence())}%`],
           ["Current legal status", breachConfirmed ? "CONFIRMED" : "UNDER ASSESSMENT"],
           ["Handoff", state.legalHandoffAccepted ? "Accepted ✓" : "Awaiting Legal/Compliance"]
-        ].map(item => `<div class="ready-row ${item[1].includes("✓") ? "done" : ""}"><span>${item[1].includes("✓") ? "✓" : "•"}</span><span><strong>${item[0]}:</strong> ${item[1]}</span></div>`).join("");
+        ].map(item => `<div class="ready-row ${item[1].includes("✓") ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span class="row-label">${item[0]}</span>${rowValue(`${item[1]}`)}</div>`).join("");
       }
       if (els.acceptLegalHandoffBtn) {
         els.acceptLegalHandoffBtn.textContent = state.legalHandoffAccepted ? "Legal handoff accepted ✓" : "Accept legal handoff";
@@ -2642,7 +2651,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         ["Exposure assessment saved", state.legalExposureSaved],
         ["Regulatory clock started", state.legalClockStartedAt !== null],
         ["Legal decision recorded", state.legalDecisionRecorded]
-      ].map(item => `<div class="ready-row ${item[1] ? "done" : ""}"><span>${item[1] ? "✓" : "?"}</span><span>${item[0]}</span></div>`).join("");
+      ].map(item => `<div class="ready-row ${item[1] ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span>${item[0]}</span></div>`).join("");
       const classes = [
         ["name", "Name", true, "CONFIRMED"],
         ["email", "Email", true, "CONFIRMED"],
@@ -2681,7 +2690,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
           ["Approx. data subjects", state.legalExposureSaved ? "247" : dataSubjectsEstimate],
           ["Notification threshold", thresholdStatus],
           ["Risk to individuals", state.legalRiskLevel === "PENDING" ? selectedClasses.length >= 3 ? "MODERATE likely" : "Medium pending review" : state.legalRiskLevel]
-        ].map(item => `<div class="ready-row ${state.legalExposureSaved || item[1].includes("CONFIRMED") || item[1].includes("EST") || item[1].includes("MET") ? "done" : ""}"><span>${state.legalExposureSaved || item[1].includes("CONFIRMED") || item[1].includes("EST") || item[1].includes("MET") ? "✓" : "?"}</span><span><strong>${item[0]}</strong> ${item[1]}</span></div>`).join("");
+        ].map(item => `<div class="ready-row ${state.legalExposureSaved || item[1].includes("CONFIRMED") || item[1].includes("EST") || item[1].includes("MET") ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span class="row-label">${item[0]}</span>${rowValue(`${item[1]}`)}</div>`).join("");
       }
       if (els.notificationDecision) {
         const sufficiencyScore = state.legalDecisionRecorded ? 88 : state.legalExposureSaved ? 65 : selectedClasses.length ? 42 : 18;
@@ -2692,7 +2701,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
           ["Risk to rights/freedoms", state.legalRiskLevel],
           ["Authority notification", state.legalAuthorityNotification],
           ["Data subject notification", state.legalSubjectNotification]
-        ].map(item => `<div class="ready-row ${!item[1].includes("PENDING") ? "done" : ""}"><span>${!item[1].includes("PENDING") ? "✓" : "?"}</span><span><strong>${item[0]}:</strong> ${item[1]}</span></div>`).join("");
+        ].map(item => `<div class="ready-row ${!item[1].includes("PENDING") ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span class="row-label">${item[0]}</span>${rowValue(`${item[1]}`)}</div>`).join("");
       }
       if (els.notificationCenter) {
         els.notificationCenter.innerHTML = [
@@ -2700,7 +2709,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
           ["Affected Individuals", state.legalSubjectNotification === "REQUIRED" ? "DRAFT REQUIRED" : "ASSESSMENT PENDING"],
           ["Executive / DPO briefing", state.legalDecisionRecorded ? "READY" : "PENDING"],
           ["Compliance record", state.legalDecisionRecorded ? "PRESERVED" : "INCOMPLETE"]
-        ].map(item => `<div class="ready-row ${["READY", "PRESERVED", "DRAFT REQUIRED"].includes(item[1]) ? "done" : ""}"><span>${["READY", "PRESERVED", "DRAFT REQUIRED"].includes(item[1]) ? "✓" : "?"}</span><span><strong>${item[0]}:</strong> ${item[1]}</span></div>`).join("");
+        ].map(item => `<div class="ready-row ${["READY", "PRESERVED", "DRAFT REQUIRED"].includes(item[1]) ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span class="row-label">${item[0]}</span>${rowValue(`${item[1]}`)}</div>`).join("");
       }
     }
 
@@ -2723,7 +2732,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
           <button class="btn" data-approve="${index}" type="button">Approve</button>
           <button class="btn" data-reject="${index}" type="button">Reject</button>
         </div>
-      </div>`).join("") : `<div class="ready-row"><span>?</span><span>No pending approvals.</span></div>`;
+      </div>`).join("") : `<div class="ready-row pending"><span class="row-mark" aria-hidden="true"></span><span>No pending approvals.</span></div>`;
       els.approvalQueue.querySelectorAll("[data-review-approval]").forEach(button => button.addEventListener("click", () => {
         const item = state.approvals[Number(button.dataset.reviewApproval)];
         openDrawer("APPROVE CONTAINMENT", `<div class="report-section"><strong>Request</strong><span>${item.id} | ${item.type}</span></div>
@@ -3227,7 +3236,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
           const done = item[1];
           const current = index === (activeIndex === -1 ? commanderPhases.length - 1 : activeIndex);
           return `<div class="phase ${done ? "done" : current ? "current" : ""}">
-            <span class="dot">${done ? "✓" : current ? "●" : "○"}</span>
+            <span class="dot" aria-hidden="true"></span>
             <div><strong>${item[0]}</strong><span>${done ? "completed" : current ? "active command step" : "locked"}</span></div>
           </div>`;
         }).join("");
@@ -3248,7 +3257,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
           const done = item[1];
           const current = index === (activeIndex === -1 ? appsecPhases.length - 1 : activeIndex);
           return `<div class="phase ${done ? "done" : current ? "current" : ""}">
-            <span class="dot">${done ? "✓" : current ? "●" : "○"}</span>
+            <span class="dot" aria-hidden="true"></span>
             <div><strong>${item[0]}</strong><span>${done ? "complete" : current ? "active remediation step" : "locked"}</span></div>
           </div>`;
         }).join("");
@@ -3270,7 +3279,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
           const done = item[1];
           const current = index === (activeIndex === -1 ? legalPhases.length - 1 : activeIndex);
           return `<div class="phase ${done ? "done" : current ? "current" : ""}">
-            <span class="dot">${done ? "✓" : current ? "●" : "○"}</span>
+            <span class="dot" aria-hidden="true"></span>
             <div><strong>${item[0]}</strong><span>${done ? "complete" : current ? "active compliance step" : "locked"}</span></div>
           </div>`;
         }).join("");
@@ -3278,12 +3287,11 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       }
       els.phases.innerHTML = phases.map((phase, index) => {
         const status = index < state.phase ? "done" : index === state.phase ? "current" : "";
-        const icon = index < state.phase ? "✓" : index === state.phase ? "●" : "○";
         const detail = state.history[index]?.choice || (index === state.phase ? "Decision required before next phase" : "Awaiting prior decision");
         const decide = index === state.phase && state.role === "SOC Analyst"
           ? `<button class="phase-link" type="button" data-phase-decide>Decide on the WAF Alert page</button>` : "";
         return `<div class="phase ${status}">
-          <span class="dot">${icon}</span>
+          <span class="dot" aria-hidden="true"></span>
           <div><strong>${phase.title}</strong><span>${detail}</span>${decide}</div>
         </div>`;
       }).join("");
@@ -3588,7 +3596,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         return;
         if (state.role === "Incident Commander") {
           const commandActionHtml = state.commanderAccepted
-            ? `<div class="ready-row done"><span>✓</span><span>Command accepted. Continue with containment and stakeholder coordination.</span></div><div class="actions"><button class="btn" type="button" id="requestEvidenceFromHandoff">Request more evidence</button></div>`
+            ? `<div class="ready-row done"><span class="row-mark" aria-hidden="true"></span><span>Command accepted. Continue with containment and stakeholder coordination.</span></div><div class="actions"><button class="btn" type="button" id="requestEvidenceFromHandoff">Request more evidence</button></div>`
             : `<div class="actions"><button class="btn primary" type="button" id="acceptCommandFromHandoff">Accept command</button><button class="btn" type="button" id="requestEvidenceFromHandoff">Request more evidence</button></div>`;
           openDrawer("HANDOFF RECEIVED", `<div class="report-section"><strong>FROM</strong><span>SOC Analyst — Maya Chen</span></div>
             <div class="report-section"><strong>INCIDENT</strong><span>INC-2026-0812</span></div>
@@ -3608,7 +3616,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
             <div class="report-section"><strong>SOC confidence</strong><span>${Math.round(commanderConfidence())}%</span></div>
             <div class="report-section"><strong>Evidence attached</strong><span>WAF-1192, HTTP-8841, DB-8841</span></div>
             <div class="report-section"><strong>Requested action</strong><span>Reproduce exploit, identify root cause, prepare remediation, and request deployment approval.</span></div>
-            <div class="ready-row ${state.appsecHandoffAccepted ? "done" : ""}"><span>${state.appsecHandoffAccepted ? "✓" : "?"}</span><span>${state.appsecHandoffAccepted ? "Handoff accepted" : "Accept the handoff in the AppSec workspace."}</span></div>
+            <div class="ready-row ${state.appsecHandoffAccepted ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span>${state.appsecHandoffAccepted ? "Handoff accepted" : "Accept the handoff in the AppSec workspace."}</span></div>
             <div class="actions"><button class="btn primary" id="openAppsecFromHandoff" type="button">Open AppSec workspace</button></div>`);
           $("openAppsecFromHandoff").addEventListener("click", () => { els.eventDrawer.classList.remove("open"); showPage("appsec"); });
         } else {
@@ -3749,7 +3757,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
           els.closeIncidentBtn.disabled = readiness < 85;
           els.closeIncidentBtn.textContent = readiness < 85 ? "Legal review locked" : "Issue legal decision";
         }
-        const readinessHtml = legalItems.map((item, index) => `<div class="ready-row ${item.done ? "done" : ""}"><span>${item.done ? "✓" : "?"}</span><span>${item.done ? item.label : "Missing: " + item.missing}</span>${item.done ? "" : `<button class="btn ghost" type="button" data-missing-target="${index}">Go</button>`}</div>`).join("");
+        const readinessHtml = legalItems.map((item, index) => `<div class="ready-row ${item.done ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span>${item.done ? item.label : "Missing: " + item.missing}</span>${item.done ? "" : `<button class="btn ghost" type="button" data-missing-target="${index}">Go</button>`}</div>`).join("");
         els.reportPreview.innerHTML = `
           <h3>Draft Breach Assessment Report</h3>
           ${readiness >= 85 ? `<div class="success-banner"><strong>✓ LEGAL REVIEW COMPLETE</strong><span>Breach classification: ${state.legalBreachStatus} | Notification decision: DOCUMENTED | Communication approved: ${Object.keys(state.legalComms).length >= 2 ? "YES" : "PENDING"} | Evidence preserved: YES | Regulatory package ready: YES</span></div>` : ""}
@@ -3861,7 +3869,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
           els.closeIncidentBtn.textContent = readiness < 80 ? "Remediation package locked" : "Submit remediation package";
         }
         const selectedSections = remediationSections.filter(item => state.selectedEvidence[item[0]]).map(item => item[1]);
-        const readinessHtml = appsecItems.map((item, index) => `<div class="ready-row ${item.done ? "done" : ""}"><span>${item.done ? "✓" : "?"}</span><span>${item.done ? item.label : "Missing: " + item.missing}</span>${item.done ? "" : `<button class="btn ghost" type="button" data-missing-target="${index}">Go</button>`}</div>`).join("");
+        const readinessHtml = appsecItems.map((item, index) => `<div class="ready-row ${item.done ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span>${item.done ? item.label : "Missing: " + item.missing}</span>${item.done ? "" : `<button class="btn ghost" type="button" data-missing-target="${index}">Go</button>`}</div>`).join("");
         els.reportPreview.innerHTML = `
           <h3>AppSec Remediation Report</h3>
           ${state.patchDeployed ? `<div class="success-banner"><strong>✓ REMEDIATION COMPLETE</strong><span>Exploit no longer reproducible | 3/3 tests passed | Deployment approved | Residual risk: VERY LOW</span></div>` : ""}
@@ -3953,7 +3961,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
           els.closeIncidentBtn.disabled = readiness < 80;
           els.closeIncidentBtn.textContent = readiness < 80 ? "Executive closure locked" : "Close incident";
         }
-        const readinessHtml = commanderItems.map((item, index) => `<div class="ready-row ${item.done ? "done" : ""}"><span>${item.done ? "✓" : "?"}</span><span>${item.done ? item.label : "Missing: " + item.missing}</span>${item.done ? "" : `<button class="btn ghost" type="button" data-missing-target="${index}">Go</button>`}</div>`).join("");
+        const readinessHtml = commanderItems.map((item, index) => `<div class="ready-row ${item.done ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span>${item.done ? item.label : "Missing: " + item.missing}</span>${item.done ? "" : `<button class="btn ghost" type="button" data-missing-target="${index}">Go</button>`}</div>`).join("");
         els.reportPreview.innerHTML = `
           <h3>Executive Incident Report</h3>
           <div class="report-section"><strong>Role owner</strong><span>Incident Commander</span></div>
@@ -3985,7 +3993,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       const readiness = Math.round(readinessItems.filter(item => item.done).length / readinessItems.length * 100);
       state.reportReadiness = readiness;
       const quality = Math.min(100, selected.length * 10 + collectedCount * 8 + readiness * .45);
-      const readinessHtml = readinessItems.map((item, index) => `<div class="ready-row ${item.done ? "done" : ""}" title="${item.done ? "Complete" : "Missing: " + item.missing}"><span>${item.done ? "✓" : "?"}</span><span>${item.done ? item.label : "Missing: " + item.missing}</span>${item.done ? "" : `<button class="btn ghost" type="button" data-missing-target="${index}">Go</button>`}</div>`).join("");
+      const readinessHtml = readinessItems.map((item, index) => `<div class="ready-row ${item.done ? "done" : ""}" title="${item.done ? "Complete" : "Missing: " + item.missing}"><span class="row-mark" aria-hidden="true"></span><span>${item.done ? item.label : "Missing: " + item.missing}</span>${item.done ? "" : `<button class="btn ghost" type="button" data-missing-target="${index}">Go</button>`}</div>`).join("");
       if (els.closeIncidentBtn) {
         els.closeIncidentBtn.disabled = readiness < 80;
         els.closeIncidentBtn.textContent = readiness < 80 ? "Close incident locked" : "Close incident";
@@ -4296,9 +4304,9 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
       };
       els.choices.querySelectorAll("button").forEach(item => item.disabled = true);
       button.classList.add("selected", choice.tone);
-      const icon = choice.tone === "good" ? "✓" : choice.tone === "warn" ? "!" : "×";
+      const verdict = choice.tone === "good" ? "Good call" : choice.tone === "warn" ? "Risky call" : "Poor call";
       els.outcome.className = `outcome show ${choice.tone}`;
-      els.outcome.innerHTML = `<h3>${icon} ${choice.label}</h3><p>${choice.outcome}</p>`;
+      els.outcome.innerHTML = `<h3><span class="outcome-verdict">${verdict}:</span> ${choice.label}</h3><p>${choice.outcome}</p>`;
       els.next.disabled = false;
       els.attackBadge.textContent = state.risk > 62 ? "ACTIVE BREACH" : state.risk < 25 ? "CONTAINING" : "LIVE EXPLOIT";
       renderMetrics();
@@ -4409,7 +4417,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
             <div class="card metric"><span class="small">False-positive handling</span><strong>${state.inboxStatuses.travel === "DISMISSED" || state.inboxStatuses.powershell === "DISMISSED" ? "85" : "68"}/100</strong></div>
             <div class="card metric"><span class="small">Without intervention</span><strong>18,420 records / €92k</strong></div>
           </div>
-          <div class="readiness-list">${competencies.map(item => `<div class="ready-row ${item[1] >= 75 ? "done" : ""}"><span>${item[1] >= 75 ? "✓" : "!"}</span><span>${item[0]} ${Math.round(item[1])}</span></div>`).join("")}</div>
+          <div class="readiness-list">${competencies.map(item => `<div class="ready-row ${item[1] >= 75 ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span>${item[0]} ${Math.round(item[1])}</span></div>`).join("")}</div>
         </div>
         <div class="card lessons">
           <h3>CTF vs Real World</h3>
@@ -4436,12 +4444,12 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         <div class="card lessons">
           <h3>Incident Clock</h3>
           <div class="readiness-list">
-            <div class="ready-row ${state.incidentClock.detectedAt !== null ? "done" : ""}"><span>${state.incidentClock.detectedAt !== null ? "✓" : "?"}</span><span><strong>Detected at:</strong> ${state.incidentClock.detectedAt === null ? "Not recorded" : incidentTime(state.incidentClock.detectedAt)}</span></div>
-            <div class="ready-row ${state.incidentClock.acknowledgedAt !== null ? "done" : ""}"><span>${state.incidentClock.acknowledgedAt !== null ? "✓" : "?"}</span><span><strong>Acknowledged at:</strong> ${state.incidentClock.acknowledgedAt === null ? "Not recorded" : incidentTime(state.incidentClock.acknowledgedAt)}</span></div>
-            <div class="ready-row ${state.incidentClock.escalatedAt !== null ? "done" : ""}"><span>${state.incidentClock.escalatedAt !== null ? "✓" : "?"}</span><span><strong>Escalated at:</strong> ${state.incidentClock.escalatedAt === null ? "Not recorded" : incidentTime(state.incidentClock.escalatedAt)}</span></div>
-            <div class="ready-row ${state.incidentClock.containedAt !== null ? "done" : ""}"><span>${state.incidentClock.containedAt !== null ? "✓" : "?"}</span><span><strong>Contained at:</strong> ${state.incidentClock.containedAt === null ? "Not recorded" : incidentTime(state.incidentClock.containedAt)}</span></div>
-            <div class="ready-row ${state.incidentClock.recoveredAt !== null ? "done" : ""}"><span>${state.incidentClock.recoveredAt !== null ? "✓" : "?"}</span><span><strong>Recovered at:</strong> ${state.incidentClock.recoveredAt === null ? "Not recorded" : incidentTime(state.incidentClock.recoveredAt)}</span></div>
-            <div class="ready-row ${state.incidentClock.closedAt !== null ? "done" : ""}"><span>${state.incidentClock.closedAt !== null ? "✓" : "?"}</span><span><strong>Closed at:</strong> ${state.incidentClock.closedAt === null ? "Not recorded" : incidentTime(state.incidentClock.closedAt)}</span></div>
+            <div class="ready-row ${state.incidentClock.detectedAt !== null ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span class="row-label">Detected at</span>${rowValue(`${state.incidentClock.detectedAt === null ? "Not recorded" : incidentTime(state.incidentClock.detectedAt)}`)}</div>
+            <div class="ready-row ${state.incidentClock.acknowledgedAt !== null ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span class="row-label">Acknowledged at</span>${rowValue(`${state.incidentClock.acknowledgedAt === null ? "Not recorded" : incidentTime(state.incidentClock.acknowledgedAt)}`)}</div>
+            <div class="ready-row ${state.incidentClock.escalatedAt !== null ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span class="row-label">Escalated at</span>${rowValue(`${state.incidentClock.escalatedAt === null ? "Not recorded" : incidentTime(state.incidentClock.escalatedAt)}`)}</div>
+            <div class="ready-row ${state.incidentClock.containedAt !== null ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span class="row-label">Contained at</span>${rowValue(`${state.incidentClock.containedAt === null ? "Not recorded" : incidentTime(state.incidentClock.containedAt)}`)}</div>
+            <div class="ready-row ${state.incidentClock.recoveredAt !== null ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span class="row-label">Recovered at</span>${rowValue(`${state.incidentClock.recoveredAt === null ? "Not recorded" : incidentTime(state.incidentClock.recoveredAt)}`)}</div>
+            <div class="ready-row ${state.incidentClock.closedAt !== null ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span class="row-label">Closed at</span>${rowValue(`${state.incidentClock.closedAt === null ? "Not recorded" : incidentTime(state.incidentClock.closedAt)}`)}</div>
           </div>
         </div>
         <div class="card lessons">
@@ -4454,7 +4462,7 @@ ${state.appsecRootCauseConfirmed ? "ROOT CAUSE CONFIRMED: dynamic SQL constructi
         <div class="card lessons">
           <h3>End-to-End Incident Journey</h3>
           <p><strong>Cross-role completion:</strong> ${journeyComplete}%</p>
-          <div class="readiness-list">${journey.map(item => `<div class="ready-row ${item[1] ? "done" : ""}"><span>${item[1] ? "✓" : "?"}</span><span><strong>${item[0]}:</strong> ${item[2]}</span></div>`).join("")}</div>
+          <div class="readiness-list">${journey.map(item => `<div class="ready-row ${item[1] ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span class="row-label">${item[0]}</span>${rowValue(`${item[2]}`)}</div>`).join("")}</div>
         </div>
         <div class="card lessons">
           <h3>What you did well</h3>
