@@ -1121,7 +1121,7 @@
       if (!event) return;
       state.notificationHistory.push({ ...event, time: incidentTime() });
       logAction(event.message || event.title, "Attacker Engine");
-      toast(event.title || "Simulation event", event.message || "Scenario state changed.", event.severity === "LOW" ? "good" : "bad");
+      toast(event.title || "Simulation event", event.message || "Scenario state changed.", "event");
     }
 
     let lastCloudSaveAt = 0;
@@ -1413,25 +1413,25 @@
         updateHandoff("commander", "Customer Support reports +7 profile-data complaints; business impact needs review.");
         updateHandoff("legal", "Customer complaints indicate possible personal-data access; facts remain incomplete.");
         logAction("Inject: Customer Support reports +7 profile-data complaints", "Customer Support");
-        toast("Incident inject", "Customer Support: +7 profile-data complaints.", "bad");
+        toast("Customer Support", "+7 profile-data complaints.", "event");
       });
       inject("new-source-ip", 135, () => {
         if (state.commandDecision === "block source IP only") state.risk = clamp(state.risk + 9, 0, 100);
         updateHandoff("commander", "WAF detected a second source IP; source-only blocking may be insufficient.");
         logAction("Inject: WAF detected a second source IP using similar SQLi payload", "WAF");
-        toast("Incident inject", "WAF: new source IP detected.", "bad");
+        toast("WAF", "New source IP detected.", "event");
       });
       inject("cto-status", 180, () => {
         logAction("Inject: CTO requested an executive status update", "CTO");
         if (!state.commandComms.cto) state.loss += 7000;
-        toast("Incident inject", "CTO requests a status update.");
+        toast("CTO", "Requests a status update.", "event");
       });
       inject("patch-eta-slip", 260, () => {
         if (state.appsecHandoffAccepted && !state.patchTested) {
           state.risk = clamp(state.risk + 4, 0, 100);
           updateHandoff("commander", "Engineering reports PATCH-204 ETA slipped by 10 minutes.");
           logAction("Inject: PATCH-204 ETA slipped by 10 minutes", "Engineering");
-          toast("Incident inject", "Engineering: patch ETA slipped by 10 minutes.", "bad");
+          toast("Engineering", "Patch ETA slipped by 10 minutes.", "event");
         }
       });
       if (state.patchDeployed && state.monitoringStableSince === null && state.incidentClock.recoveredAt !== null && state.elapsedSeconds - state.incidentClock.recoveredAt >= 35) {
@@ -1548,7 +1548,7 @@
       const stageIndex = attackerStages.indexOf(workflowStage);
       if (stageIndex > state.stageIndex) {
         state.stageIndex = stageIndex;
-        if (state.loggedIn && state.scenarioStarted) toast("INCIDENT ESCALATION", `Incident stage changed to ${workflowStage}.`, workflowStage === "DATA ACCESS" ? "bad" : "good");
+        if (state.loggedIn && state.scenarioStarted && workflowStage !== "RECONNAISSANCE") toast("The attacker moved on", `New stage: ${calm(workflowStage)}.`, "event");
       }
       els.attackerStage.textContent = workflowStage;
       const detected = state.detectedTime !== null;
@@ -1568,20 +1568,57 @@
       if (state.loggedIn && state.scenarioStarted) renderObjective();
     }
 
+    // Notifications come in four kinds: good (it worked), warn (not possible yet),
+    // bad (it cost you something) and event (the incident moved without you).
+    const toastIcons = {
+      good: "M5 10.5l3.2 3.2L15 7",
+      warn: "M10 5.5v5.5M10 14.2v.1",
+      bad: "M6.5 6.5l7 7M13.5 6.5l-7 7",
+      event: "M3.5 10.5h3l2-5 3 9 2-4h3"
+    };
+    const toastKinds = { good: "Done", warn: "Not yet", bad: "Setback", event: "Incident update" };
+
+    function toastKind(title, type) {
+      if (type === "bad" && /blocked|locked|required|incomplete|not ready|not evidenced|too short|accept command first|more info|scenario seed|^no /i.test(title)) return "warn";
+      return toastIcons[type] ? type : "good";
+    }
+
     function toast(title, message, type = "good") {
       if (!els.toastStack) return;
+      const kind = toastKind(title, type);
+      const key = `${kind}|${title}|${message}`;
+      // Repeating the same action refreshes its notification instead of stacking copies.
+      [...els.toastStack.children].filter(item => item.dataset.key === key).forEach(item => item.remove());
       const node = document.createElement("div");
-      node.className = "toast";
-      node.innerHTML = `<b>${title}</b><span class="small">${message}</span>`;
+      node.className = `toast is-${kind}`;
+      node.dataset.key = key;
+      node.innerHTML = `<span class="toast-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="${toastIcons[kind]}"/></svg></span>
+        <div class="toast-text"><span class="sr-only">${toastKinds[kind]}: </span><b></b><p></p></div>
+        <button class="toast-close" type="button" aria-label="Dismiss notification"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8"/></svg></button>`;
+      node.querySelector("b").textContent = title;
+      node.querySelector("p").textContent = message;
       els.toastStack.appendChild(node);
-      window.setTimeout(() => node.remove(), 2600);
+      while (els.toastStack.children.length > 3) els.toastStack.firstElementChild.remove();
+
+      // Longer messages stay longer, and pointing at or focusing its close button holds it open.
+      const stay = Math.min(9000, 3000 + (title.length + message.length) * 45);
+      let timer = 0;
+      const start = () => { window.clearTimeout(timer); timer = window.setTimeout(() => node.remove(), stay); };
+      const hold = () => window.clearTimeout(timer);
+      const close = node.querySelector(".toast-close");
+      ["mouseenter", "focus"].forEach(name => close.addEventListener(name, hold));
+      ["mouseleave", "blur"].forEach(name => close.addEventListener(name, start));
+      close.addEventListener("click", () => { hold(); node.remove(); });
+      start();
     }
 
     function adjustMetric(key, amount, reason) {
       if (key === "risk") state.risk = clamp(state.risk + amount, 0, 100);
       if (key === "evidence") state.evidence = clamp(state.evidence + amount, 0, 100);
       if (key === "attacker") state.attackerProgress = clamp(state.attackerProgress + amount, 0, 100);
-      toast(amount >= 0 && key !== "risk" ? `${reason} +${Math.abs(amount)}%` : `${reason} ${amount > 0 ? "+" : ""}${amount}%`, `${key} updated`, amount > 0 ? "good" : "bad");
+      const names = { risk: "Risk", evidence: "Evidence", attacker: "Attacker progress" };
+      const improved = key === "evidence" ? amount >= 0 : amount <= 0;
+      toast(reason, `${names[key] || key} ${amount > 0 ? "up" : "down"} ${Math.abs(amount)}%`, improved ? "good" : "bad");
       renderMetrics();
     }
 
@@ -4373,7 +4410,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       els.phaseTags.innerHTML = phase.tags.map(tag => `<span class="pill">${tag}</span>`).join("");
       els.story.innerHTML = `<p>${phase.story}</p>`;
       els.translation.textContent = phase.translation;
-      els.attackBadge.textContent = state.risk > 62 ? "ACTIVE BREACH" : state.risk < 25 ? "CONTAINING" : "LIVE EXPLOIT";
+      els.attackBadge.textContent = state.risk > 62 ? "Active breach" : state.risk < 25 ? "Containing" : "Live exploit";
       els.outcome.className = "outcome";
       els.outcome.innerHTML = "";
       els.next.disabled = true;
@@ -4416,7 +4453,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       els.outcome.className = `outcome show ${choice.tone}`;
       els.outcome.innerHTML = `<h3><span class="outcome-verdict">${verdict}:</span> ${choice.label}</h3><p>${choice.outcome}</p>`;
       els.next.disabled = false;
-      els.attackBadge.textContent = state.risk > 62 ? "ACTIVE BREACH" : state.risk < 25 ? "CONTAINING" : "LIVE EXPLOIT";
+      els.attackBadge.textContent = state.risk > 62 ? "Active breach" : state.risk < 25 ? "Containing" : "Live exploit";
       renderMetrics();
       renderImpactMonitor();
       renderAI("next");
@@ -4740,14 +4777,23 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
     const killLabCtx = killLabCanvas.getContext("2d");
     const radarCanvas = $("riskRadar");
     const radarCtx = radarCanvas.getContext("2d");
+    // Positions are fractions of the map: "wide" runs left to right, "tall" runs top to bottom on narrow screens.
     const nodes = [
-      { id: "attacker", label: "Attacker", x: .12, y: .34, color: "#ff6673" },
-      { id: "waf", label: "WAF", x: .35, y: .34, color: "#ffd166" },
-      { id: "app", label: "Web App", x: .57, y: .34, color: "#53a7ff" },
-      { id: "db", label: "Database", x: .80, y: .34, color: "#a78bfa" },
-      { id: "soc", label: "SOC", x: .43, y: .72, color: "#54e0ff" },
-      { id: "legal", label: "Legal", x: .66, y: .72, color: "#62df91" }
+      { id: "attacker", label: "Attacker", wide: [.1, .27], tall: [.27, .12], color: "#ff6673", icon: "M12 3v4M12 17v4M3 12h4M17 12h4M12 6a6 6 0 100 12 6 6 0 000-12z" },
+      { id: "waf", label: "WAF", wide: [.37, .27], tall: [.27, .37], color: "#ffd166", icon: "M12 3l7 3v5c0 4.6-2.9 8-7 10-4.1-2-7-5.4-7-10V6z" },
+      { id: "app", label: "Web App", wide: [.63, .27], tall: [.27, .62], color: "#53a7ff", icon: "M4 5h16v14H4zM4 9.5h16M7 7.2v.1M9.5 7.2v.1" },
+      { id: "db", label: "Database", wide: [.9, .27], tall: [.27, .87], color: "#a78bfa", icon: "M5 6c0-1.7 3.1-3 7-3s7 1.3 7 3-3.1 3-7 3-7-1.3-7-3zM5 6v12c0 1.700 3.1 3 7 3s7-1.300 7-3V6M5 12c0 1.700 3.1 3 7 3s7-1.300 7-3" },
+      { id: "soc", label: "SOC", wide: [.37, .74], tall: [.75, .37], color: "#54e0ff", icon: "M3 5h18v11H3zM9 20h6M12 16v4M6.500 11h3l1.500-3 2.500 5 1.500-2h2.500" },
+      { id: "legal", label: "Legal", wide: [.63, .74], tall: [.75, .12], color: "#62df91", icon: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6" }
     ];
+
+    // What a student has to do before an unknown system shows up on the map.
+    const nodeHints = {
+      waf: "Collect the WAF alert, E-004, to place this system on the map.",
+      db: "Collect the database event, E-005, to place this system on the map.",
+      soc: "Collect the sign-in event, E-006, to place this team on the map.",
+      legal: "Gather more evidence to bring this team into the picture."
+    };
 
     const links = [
       ["attacker", "waf"], ["waf", "app"], ["app", "db"], ["waf", "soc"], ["db", "soc"], ["soc", "legal"]
@@ -4760,19 +4806,6 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       if (state.collectedEvidence["E-006"] || state.attackerProgress >= 62) ids.add("soc");
       if (state.evidence >= 55 || state.role === "Legal/Compliance") ids.add("legal");
       return ids;
-    }
-
-    let lastNodePositions = {};
-    let lastKillPositions = [];
-
-    function drawRoundedRect(x, y, width, height, radius) {
-      ctx.beginPath();
-      ctx.moveTo(x + radius, y);
-      ctx.arcTo(x + width, y, x + width, y + height, radius);
-      ctx.arcTo(x + width, y + height, x, y + height, radius);
-      ctx.arcTo(x, y + height, x, y, radius);
-      ctx.arcTo(x, y, x + width, y, radius);
-      ctx.closePath();
     }
 
     function drawKillChainOn(context, targetCanvas, time, trackPositions) {
@@ -4813,10 +4846,6 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         context.textAlign = "center";
         context.fillText(stage, x, y + 42);
       });
-    }
-
-    function drawKillChain(rect, time) {
-      drawKillChainOn(ctx, canvas, time, lastKillPositions);
     }
 
     let lastKillLabPositions = [];
@@ -4925,37 +4954,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
 
     function renderKillchainDetail() {
       const detail = killChainDetails[state.selectedKillStep] || killChainDetails[0];
-      els.killchainDetail.innerHTML = `<strong>${detail[0]}</strong><p class="small">${detail[1]}</p>`;
-    }
-
-    function drawDataExposure(rect) {
-      const rows = [
-        ["Emails", 78],
-        ["Phones", 64],
-        ["Hashes", 52],
-        ["Payment", 8],
-        ["Sessions", Math.max(12, state.risk - 25)]
-      ];
-      const x = 42;
-      let y = 82;
-      ctx.font = "12px system-ui, sans-serif";
-      rows.forEach(row => {
-        ctx.fillStyle = "rgba(237,245,255,.9)";
-        ctx.textAlign = "left";
-        ctx.fillText(row[0], x, y);
-        const barX = x + 88;
-        const barW = Math.max(80, rect.width - barX - 58);
-        drawRoundedRect(barX, y - 10, barW, 10, 6);
-        ctx.fillStyle = "rgba(148,163,184,.18)";
-        ctx.fill();
-        drawRoundedRect(barX, y - 10, barW * row[1] / 100, 10, 6);
-        ctx.fillStyle = row[1] > 65 ? "rgba(255,102,115,.86)" : row[1] > 35 ? "rgba(255,209,102,.86)" : "rgba(98,223,145,.86)";
-        ctx.fill();
-        ctx.fillStyle = "rgba(159,176,198,.95)";
-        ctx.textAlign = "right";
-        ctx.fillText(`${row[1]}%`, rect.width - 28, y);
-        y += 34;
-      });
+      els.killchainDetail.innerHTML = `<strong>${detail[0]}</strong><p>${detail[1]}</p>`;
     }
 
     function drawRiskRadar(time) {
@@ -5036,11 +5035,71 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       scheduleCanvasFrame(drawRiskRadar, true);
     }
 
+    // ----- Attack map -----
+    // The nodes are real buttons laid over a canvas that only draws the connections, so they
+    // scale with the screen, can be reached by keyboard and never lose their labels.
+    const mapPanel = $("mapPanel");
+    const mapStage = $("mapStage");
+    const mapNodes = $("mapNodes");
+    const killStageNames = ["Recon", "Exploit", "Enumerate", "Contain", "Recover"];
+    const stillMap = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let mapDrawn = "";
+    let mapPoints = {};
+
+    // Gives the map all the height left under the page's top bars, so it is visible without scrolling.
+    function fitMap() {
+      if (!mapStage.offsetParent) return;
+      const narrow = mapStage.clientWidth < 600;
+      const top = mapPanel.getBoundingClientRect().top + window.scrollY;
+      const around = mapPanel.offsetHeight - mapStage.offsetHeight;
+      const least = Math.min(narrow ? 420 : 230, window.innerHeight - 90);
+      const height = `${Math.round(Math.max(least, window.innerHeight - top - around - 24))}px`;
+      if (mapStage.style.height !== height) mapStage.style.height = height;
+    }
+
+    function activeKillStage() {
+      return Math.min(killStageNames.length - 1, state.phase + (state.risk > 60 ? 1 : 0));
+    }
+
+    function layoutMap(width, height) {
+      const tall = width < 600;
+      const size = Math.round(clamp(Math.min(width / (tall ? 5.5 : 11), height / (tall ? 7.5 : 4.5)), 44, 112));
+      const discovered = discoveredNodeIds();
+      const view = state.visualView;
+      const key = [view, width, height, [...discovered], state.selectedNode, state.selectedKillStep, activeKillStage(), view === "data" ? state.risk : ""].join("|");
+      if (key === mapDrawn) return;
+      mapDrawn = key;
+      mapStage.style.setProperty("--node", `${size}px`);
+      mapPoints = {};
+      const place = (id, x, y) => { mapPoints[id] = { x: x * width, y: y * height, r: size / 2 }; return `left:${x * 100}%;top:${y * 100}%`; };
+      let html;
+      if (view === "data") {
+        const rows = [["Emails", 78], ["Phones", 64], ["Password hashes", 52], ["Payment data", 8], ["Sessions", Math.max(12, state.risk - 25)]];
+        html = `<dl class="map-data">${rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}%</dd><span class="map-bar is-${value > 65 ? "bad" : value > 35 ? "warn" : "good"}" aria-hidden="true"><i style="width:${value}%"></i></span></div>`).join("")}</dl>`;
+      } else if (view === "killchain") {
+        const now = activeKillStage();
+        html = killStageNames.map((label, index) => {
+          const along = .1 + index * .2;
+          return `<button class="map-node ${index <= now ? "is-reached" : "is-ahead"}" type="button" data-kill="${index}" aria-pressed="${state.selectedKillStep === index}" style="${tall ? place(index, .27, along) : place(index, along, .46)};--node-color:#54e0ff"><span class="map-dot">${index + 1}</span><span class="map-name">${label}${index === now ? "<small>Now</small>" : ""}</span></button>`;
+        }).join("");
+      } else {
+        html = nodes.map(node => {
+          const known = discovered.has(node.id);
+          return `<button class="map-node ${known ? "" : "is-unknown"}" type="button" data-node="${node.id}" aria-pressed="${state.selectedNode === node.id}" style="${place(node.id, ...(tall ? node.tall : node.wide))};--node-color:${node.color}"><span class="map-dot">${known ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${node.icon}"/></svg>` : "?"}</span><span class="map-name">${known ? node.label : "Not found yet"}</span></button>`;
+        }).join("");
+      }
+      const focused = mapNodes.contains(document.activeElement) ? document.activeElement.dataset : null;
+      mapStage.classList.toggle("is-tall", tall);
+      mapNodes.innerHTML = html;
+      if (focused) mapNodes.querySelector(focused.node ? `[data-node="${focused.node}"]` : `[data-kill="${focused.kill}"]`)?.focus({ preventScroll: true });
+    }
+
     function drawMap(time) {
       if (!isCanvasVisible(canvas)) {
         scheduleCanvasFrame(drawMap, false);
         return;
       }
+      fitMap();
       const rect = canvas.getBoundingClientRect();
       const scale = window.devicePixelRatio || 1;
       const width = Math.max(1, Math.floor(rect.width * scale));
@@ -5051,95 +5110,45 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       }
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
       ctx.clearRect(0, 0, rect.width, rect.height);
+      layoutMap(rect.width, rect.height);
 
       if (state.visualView === "killchain") {
-        drawKillChain(rect, time);
-        scheduleCanvasFrame(drawMap, true);
-        return;
-      }
-
-      if (state.visualView === "data") {
-        drawDataExposure(rect);
-        scheduleCanvasFrame(drawMap, true);
-        return;
-      }
-
-      const discovered = discoveredNodeIds();
-      const visibleNodes = nodes.filter(node => discovered.has(node.id));
-      const byId = Object.fromEntries(nodes.map(node => [node.id, { ...node, px: node.x * rect.width, py: node.y * rect.height }]));
-      lastNodePositions = byId;
-
-      links.forEach(link => {
-        if (!discovered.has(link[0]) || !discovered.has(link[1])) return;
-        const a = byId[link[0]];
-        const b = byId[link[1]];
-        ctx.beginPath();
-        ctx.moveTo(a.px, a.py);
-        ctx.lineTo(b.px, b.py);
-        ctx.strokeStyle = "rgba(148,163,184,.32)";
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      });
-
-      const packetLinks = (state.phase < 2 ? links.slice(0, 3) : state.phase === 2 ? links.slice(0, 5) : links).filter(link => discovered.has(link[0]) && discovered.has(link[1]));
-      packetLinks.forEach((link, index) => {
-        const a = byId[link[0]];
-        const b = byId[link[1]];
-        const speed = state.risk > 60 ? 850 : 1300;
-        const t = ((time + index * 240) % speed) / speed;
-        const px = a.px + (b.px - a.px) * t;
-        const py = a.py + (b.py - a.py) * t;
-        ctx.beginPath();
-        ctx.arc(px, py, 4.2, 0, Math.PI * 2);
-        ctx.fillStyle = link[0] === "attacker" ? "rgba(255,102,115,.95)" : "rgba(84,224,255,.9)";
-        ctx.shadowColor = ctx.fillStyle;
-        ctx.shadowBlur = 12;
-        ctx.fill();
-        ctx.shadowBlur = 0;
-      });
-
-      nodes.forEach(node => {
-        const n = byId[node.id];
-        if (!discovered.has(node.id)) {
+        const now = activeKillStage();
+        for (let index = 1; index < killStageNames.length; index += 1) drawMapLink(mapPoints[index - 1], mapPoints[index], index <= now ? "rgba(84,224,255,.75)" : "rgba(148,163,184,.3)");
+      } else if (state.visualView === "attack") {
+        const discovered = discoveredNodeIds();
+        const shown = link => discovered.has(link[0]) && discovered.has(link[1]);
+        // Until the WAF is found, the attacker is drawn as reaching the app directly.
+        const route = discovered.has("waf") ? links : [["attacker", "app"], ...links];
+        route.filter(shown).forEach(link => drawMapLink(mapPoints[link[0]], mapPoints[link[1]], link[0] === "attacker" ? "rgba(255,102,115,.6)" : "rgba(148,163,184,.45)"));
+        const speed = state.risk > 60 ? 1300 : 2000;
+        (state.phase < 2 ? route.slice(0, 3) : state.phase === 2 ? route.slice(0, 5) : route).filter(shown).forEach((link, index) => {
+          const a = mapPoints[link[0]];
+          const b = mapPoints[link[1]];
+          const t = stillMap.matches ? .5 : ((time + index * 240) % speed) / speed;
           ctx.beginPath();
-          ctx.arc(n.px, n.py, 16, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(5,9,16,.75)";
-          ctx.strokeStyle = "rgba(148,163,184,.22)";
+          ctx.arc(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 5, 0, Math.PI * 2);
+          ctx.fillStyle = link[0] === "attacker" ? "#ff6673" : "#54e0ff";
           ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = "rgba(159,176,198,.75)";
-          ctx.font = "12px system-ui, sans-serif";
-          ctx.textAlign = "center";
-          ctx.fillText("?", n.px, n.py + 4);
-          return;
-        }
-        const pulse = 1 + Math.sin(time / 420 + n.x * 8) * 0.07;
-        ctx.beginPath();
-        ctx.arc(n.px, n.py, 18 * pulse, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(5,9,16,.95)";
-        ctx.strokeStyle = node.color;
-        ctx.lineWidth = 2;
-        ctx.fill();
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(n.px, n.py, 4.5, 0, Math.PI * 2);
-        ctx.fillStyle = node.color;
-        ctx.fill();
-        ctx.font = "12px system-ui, sans-serif";
-        ctx.fillStyle = "rgba(237,245,255,.92)";
-        ctx.textAlign = "center";
-        ctx.fillText(node.label, n.px, n.py + 36);
-      });
-
+        });
+      }
       scheduleCanvasFrame(drawMap, true);
+    }
+
+    function drawMapLink(a, b, color) {
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
     }
 
     function renderViewButtons() {
       els.viewButtons.querySelectorAll("button").forEach(button => {
-        button.classList.toggle("active", button.dataset.view === state.visualView);
+        button.setAttribute("aria-pressed", String(button.dataset.view === state.visualView));
       });
-      const mainMap = document.querySelector(".center .map-panel");
-      if (mainMap) mainMap.dataset.view = state.visualView;
+      mapPanel.dataset.view = state.visualView;
       const labels = {
         attack: current().map,
         killchain: "See where the incident is in the attacker lifecycle.",
@@ -5149,44 +5158,37 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
     }
 
     function renderNodeInspector() {
-      if (!state.selectedNode || !nodeInfo[state.selectedNode]) {
-        els.nodeInspector.innerHTML = "<strong>Click a system node</strong><p class=\"small\">Inspect attacker, WAF, app, database, SOC, or legal/compliance role.</p>";
+      const id = state.selectedNode;
+      if (!id || !nodeInfo[id]) {
+        els.nodeInspector.innerHTML = "<strong>Select a system</strong><p>See what it does in this incident.</p>";
         return;
       }
-      const [title, text] = nodeInfo[state.selectedNode];
-      els.nodeInspector.innerHTML = `<strong>${title}</strong><p class="small">${text}</p>`;
+      const known = discoveredNodeIds().has(id);
+      els.nodeInspector.innerHTML = known
+        ? `<strong>${nodeInfo[id][0]}</strong><p>${nodeInfo[id][1]}</p>`
+        : `<strong>Not found yet</strong><p>${nodeHints[id] || "Collect more evidence to reveal it."}</p>`;
     }
 
     els.viewButtons.querySelectorAll("button").forEach(button => {
       button.addEventListener("click", () => {
         state.visualView = button.dataset.view;
         renderViewButtons();
+        renderNodeInspector();
+        renderKillchainDetail();
       });
     });
 
-    canvas.addEventListener("click", event => {
-      if (state.visualView !== "attack") return;
-      const rect = canvas.getBoundingClientRect();
-      const x = event.clientX - rect.left;
-      const y = event.clientY - rect.top;
-      const hit = Object.values(lastNodePositions).find(node => Math.hypot(node.px - x, node.py - y) < 28);
-      if (hit) {
-        state.selectedNode = hit.id;
+    mapNodes.addEventListener("click", event => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      if (button.dataset.node) {
+        state.selectedNode = button.dataset.node;
         renderNodeInspector();
+        return;
       }
-    });
-
-    canvas.addEventListener("click", event => {
-      if (state.visualView !== "killchain") return;
-      const rect = canvas.getBoundingClientRect();
-      const x = event.clientX - rect.left;
-      const y = event.clientY - rect.top;
-      const hit = lastKillPositions.find(item => Math.hypot(item.x - x, item.y - y) < 34);
-      if (hit) {
-        state.selectedKillStep = hit.index;
-        renderKillchainDetail();
-        renderKillLab();
-      }
+      state.selectedKillStep = Number(button.dataset.kill);
+      renderKillchainDetail();
+      renderKillLab();
     });
 
     killLabCanvas.addEventListener("click", event => {

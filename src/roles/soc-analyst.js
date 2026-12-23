@@ -83,27 +83,27 @@
         </div>
 
         <div class="page-section analyst-only waf-alert-page" data-page-section="attackmap">
-        <section class="panel map-panel waf-attack-path">
-          <canvas id="attackMap" aria-label="Animated attack path from attacker to web app, database, SOC, legal, and customers"></canvas>
-          <div class="map-label">
-            <h2>Attack Path</h2>
-            <p class="small" id="mapCaption">SQLi traffic is probing the portal.</p>
-          </div>
-          <div class="attack-badge" id="attackBadge">LIVE EXPLOIT</div>
-          <div class="visual-tools">
-            <div class="view-buttons" id="viewButtons" aria-label="Visual view selector">
-              <button class="view-btn active" type="button" data-view="attack">Attack path</button>
-              <button class="view-btn" type="button" data-view="killchain">Kill chain</button>
-              <button class="view-btn" type="button" data-view="data">Data exposure</button>
+        <section class="panel map-panel" id="mapPanel" data-view="attack">
+          <div class="map-head">
+            <div class="map-label">
+              <h2>Attack Path</h2>
+              <p class="small" id="mapCaption">SQLi traffic is probing the portal.</p>
             </div>
-            <div class="node-inspector" id="nodeInspector">
-              <strong>Click a system node</strong>
-              <p class="small">Inspect attacker, WAF, app, database, SOC, or legal/compliance role.</p>
+            <span class="map-status" id="attackBadge">Live exploit</span>
+            <div class="segmented view-buttons" id="viewButtons" role="group" aria-label="Map view">
+              <button type="button" data-view="attack" aria-pressed="true">Attack path</button>
+              <button type="button" data-view="killchain" aria-pressed="false">Kill chain</button>
+              <button type="button" data-view="data" aria-pressed="false">Data exposure</button>
             </div>
           </div>
-          <div class="killchain-detail" id="killchainDetail">
-            <strong>Interactive kill chain</strong>
-            <p class="small">Switch to Kill chain, then click Recon, Exploit, Enumerate, Contain, or Recover.</p>
+          <div class="map-stage" id="mapStage">
+            <canvas id="attackMap" aria-hidden="true"></canvas>
+            <div class="map-nodes" id="mapNodes"></div>
+          </div>
+          <div class="map-info" aria-live="polite">
+            <div class="node-inspector" id="nodeInspector"></div>
+            <div class="killchain-detail" id="killchainDetail"></div>
+            <p class="data-note">Estimated share of each data type within the attacker's reach.</p>
           </div>
         </section>
         </div>

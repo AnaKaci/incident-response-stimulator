@@ -622,7 +622,6 @@ body.is-logged-in .dashboard .prompt-row { display: flex; flex-wrap: wrap; gap: 
 body.is-logged-in .dashboard .ai-answer:is(::before, ::after) { content: none; }
 body.is-logged-in .dashboard .ai-answer { max-height: none; padding: 0; border: 0; background: none; box-shadow: none; font-size: 15px; line-height: 1.6; max-width: 76ch; }
 body.is-logged-in .incident-head .clock { min-width: 0; min-height: 0; padding: 6px 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
-body.is-logged-in .view-buttons .view-btn { font-size: 12px; }
 .field { display: grid; gap: 6px; font-size: 15px; font-weight: 500; }
 
 /* ===== Smaller screens ===== */
@@ -661,8 +660,7 @@ body.is-logged-in .view-buttons .view-btn { font-size: 12px; }
 
 /* Small labels: same fonts, sizes people can read */
 body.is-logged-in .nav-group-label { font-size: 11px; }
-body.is-logged-in .incident-head .pill,
-body.is-logged-in .map-panel .attack-badge { font-size: 11px; }
+body.is-logged-in .incident-head .pill { font-size: 11px; }
 body.is-logged-in .page-section .tabs .tab { font-size: 12px; }
 body.is-logged-in .terminal-input-row > span {
   font: 13px/1.4 Consolas, "Liberation Mono", monospace;
@@ -695,3 +693,131 @@ body.is-logged-in .skip-link {
 }
 body.is-logged-in .skip-link:focus { transform: none; }
 #mainContent:focus { outline: none; }
+
+/* ===== Notifications ===== */
+/* Bottom right, clear of the incident bar and above an open detail window */
+.toast-stack,
+body.is-logged-in .toast-stack {
+  top: auto;
+  right: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  z-index: 400;
+  gap: 10px;
+  width: min(380px, calc(100vw - 40px));
+}
+
+
+.toast {
+  --tone: var(--mint);
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 32px;
+  gap: 0 12px;
+  align-items: start;
+  padding: 14px 10px 14px 14px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 10px;
+  background: #0C1312;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .5);
+}
+.toast.is-warn { --tone: var(--amber); }
+.toast.is-bad { --tone: var(--red); }
+.toast.is-event { --tone: var(--text); }
+
+.toast svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.toast-icon { width: 28px; height: 28px; padding: 4px; border-radius: 50%; color: var(--tone); background: color-mix(in srgb, var(--tone) 15%, transparent); }
+.toast-text { padding-top: 3px; }
+.toast b { display: block; margin: 0; color: var(--text); font-size: 15px; font-weight: 600; line-height: 1.4; }
+.toast p { margin: 2px 0 0; color: rgba(235, 235, 235, .72); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+/* Clicks pass through to the page underneath; only the close button takes them */
+.toast-close { pointer-events: auto; width: 32px; height: 32px; padding: 8px; border: 0; border-radius: 6px; color: var(--quiet); background: none; cursor: pointer; }
+.toast-close:hover { color: var(--text); background: rgba(255, 255, 255, .08); }
+.toast-close:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+
+@media (max-width: 600px) {
+  .toast-stack,
+  body.is-logged-in .toast-stack { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); left: 12px; width: auto; }
+  .toast:nth-last-child(n + 3) { display: none; }
+}
+
+/* ===== Attack map ===== */
+/* Controls above, map in the middle, details below: nothing floats over the drawing.
+   app.js sets the stage height to what is left of the screen and --node to the node size. */
+body.is-logged-in .dashboard .map-panel { display: grid; gap: 16px; min-height: 0; padding: 20px 24px; background: var(--panel); }
+.map-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+body.is-logged-in .map-panel .map-label { position: static; pointer-events: auto; }
+.map-status { color: var(--red); font-size: 14px; font-weight: 600; }
+body.is-logged-in .map-head .view-buttons { flex-wrap: nowrap; margin-left: auto; }
+
+.map-stage {
+  position: relative;
+  height: 420px;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background:
+    linear-gradient(90deg, rgba(16, 185, 129, .07) 1px, transparent 1px),
+    linear-gradient(rgba(16, 185, 129, .07) 1px, transparent 1px),
+    rgba(5, 5, 5, .6);
+  background-size: 48px 48px;
+}
+.map-stage canvas { position: absolute; inset: 0; }
+.map-nodes { position: absolute; inset: 0; }
+
+.map-node {
+  position: absolute;
+  width: var(--node);
+  height: var(--node);
+  padding: 0;
+  border: 0;
+  color: var(--text);
+  background: none;
+  font: 600 clamp(13px, calc(var(--node) * .19), 18px)/1.25 "Inter", ui-sans-serif, system-ui, sans-serif;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+.map-dot {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border: 2px solid var(--node-color);
+  border-radius: 50%;
+  color: var(--node-color);
+  background: #070B0A;
+  font-size: calc(var(--node) * .34);
+}
+.map-dot svg { width: 50%; height: 50%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.map-name { position: absolute; padding: 0 6px; border-radius: 4px; background: #070B0A; top: calc(100% + 6px); left: 50%; white-space: nowrap; transform: translateX(-50%); }
+.map-name small { display: block; color: var(--mint); font-size: 13px; font-weight: 500; text-align: center; }
+.map-node:hover .map-dot { background: #0F1A17; }
+.map-node[aria-pressed="true"] .map-dot { box-shadow: 0 0 0 4px #070B0A, 0 0 0 6px var(--node-color); }
+.map-node:focus-visible { outline: none; }
+.map-node:focus-visible .map-dot { outline: 2px solid var(--text); outline-offset: 8px; }
+.map-node:is(.is-unknown, .is-ahead) { --node-color: rgba(148, 163, 184, .6) !important; color: var(--quiet); font-weight: 500; }
+.map-node.is-unknown .map-dot { border-style: dashed; }
+
+/* Narrow map: the kill chain runs downwards with its names at the side */
+.map-stage.is-tall .map-node[data-kill] .map-name { top: 50%; left: calc(100% + 16px); transform: translateY(-50%); }
+.map-stage.is-tall .map-node[data-kill] small { text-align: left; }
+
+.map-data { display: grid; align-content: space-evenly; width: min(820px, 100% - 40px); height: 100%; margin: 0 auto; }
+.map-data > div { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; }
+.map-data dt { font-size: 16px; }
+.map-data dd { margin: 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.map-bar { grid-column: 1 / -1; height: 10px; overflow: hidden; border-radius: 5px; background: rgba(255, 255, 255, .08); }
+.map-bar i { display: block; height: 100%; border-radius: inherit; background: var(--green); }
+.map-bar.is-warn i { background: var(--yellow); }
+.map-bar.is-bad i { background: var(--red); }
+
+.map-info { min-height: 48px; }
+.map-info :is(.node-inspector, .killchain-detail) { position: static; width: auto; margin: 0; padding: 0; border: 0; background: none; }
+.map-info strong { color: var(--text); font-size: 16px; }
+.map-info p { margin: 0; color: rgba(235, 235, 235, .72); font-size: 15px; line-height: 1.5; }
+.map-panel:not([data-view="data"]) .data-note { display: none; }
+
+@media (max-width: 600px) {
+  body.is-logged-in .dashboard .map-panel { padding: 16px; gap: 12px; }
+  body.is-logged-in .map-head .view-buttons { width: 100%; margin-left: 0; }
+  .map-head .view-buttons button { flex: 1; padding-inline: 6px; }
+  .map-info { min-height: 70px; }
+}
