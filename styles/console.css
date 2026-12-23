@@ -692,12 +692,14 @@ body.is-logged-in .skip-link:focus { transform: none; }
 #mainContent:focus { outline: none; }
 
 /* ===== Notifications ===== */
-/* Bottom right, clear of the incident bar and above an open detail window */
+/* Top right under the header, newest first, above an open detail window */
 .toast-stack,
 body.is-logged-in .toast-stack {
-  top: auto;
+  display: flex;
+  flex-direction: column-reverse;
+  top: calc(var(--header-h) + 12px);
   right: 20px;
-  bottom: calc(20px + env(safe-area-inset-bottom));
+  bottom: auto;
   z-index: 400;
   gap: 10px;
   width: min(380px, calc(100vw - 40px));
@@ -707,10 +709,11 @@ body.is-logged-in .toast-stack {
 .toast {
   --tone: var(--mint);
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) 32px;
+  position: relative;
+  grid-template-columns: 28px minmax(0, 1fr);
   gap: 0 12px;
   align-items: start;
-  padding: 14px 10px 14px 14px;
+  padding: 14px 16px;
   border: 1px solid rgba(255, 255, 255, .14);
   border-radius: 10px;
   background: #0C1312;
@@ -725,14 +728,15 @@ body.is-logged-in .toast-stack {
 .toast-text { padding-top: 3px; }
 .toast b { display: block; margin: 0; color: var(--text); font-size: 15px; font-weight: 600; line-height: 1.4; }
 .toast p { margin: 2px 0 0; color: rgba(235, 235, 235, .72); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
-/* Clicks pass through to the page underneath; only the close button takes them */
-.toast-close { pointer-events: auto; width: 32px; height: 32px; padding: 8px; border: 0; border-radius: 6px; color: var(--quiet); background: none; cursor: pointer; }
-.toast-close:hover { color: var(--text); background: rgba(255, 255, 255, .08); }
+/* Clicks pass through to the page underneath; only the close button takes them.
+   It sits on the left corner because the page's own buttons are under the right one. */
+.toast-close { position: absolute; top: -9px; left: -9px; width: 26px; height: 26px; padding: 5px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 50%; color: var(--text); background: #1A2422; pointer-events: auto; cursor: pointer; }
+.toast-close:hover { background: #2B3A36; }
 .toast-close:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
 
 @media (max-width: 600px) {
   .toast-stack,
-  body.is-logged-in .toast-stack { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); left: 12px; width: auto; }
+  body.is-logged-in .toast-stack { right: 12px; left: 12px; width: auto; }
   .toast:nth-last-child(n + 3) { display: none; }
 }
 
@@ -823,4 +827,12 @@ body.is-logged-in .map-head .view-buttons { flex-wrap: nowrap; margin-left: auto
 body.is-logged-in .dashboard .ai-stream { height: auto; max-height: none; }
 @media (prefers-reduced-motion: reduce) {
   .ticker-track { padding-left: 14px; animation: none !important; }
+}
+
+/* ===== WAF decision ===== */
+/* The story runs as wide as the options below it, and the four options sit two by two */
+body.is-logged-in .dashboard [data-pane="waf:decide"] #story,
+body.is-logged-in .dashboard [data-pane="waf:decide"] #story p { max-width: none; }
+@media (min-width: 861px) {
+  #choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
