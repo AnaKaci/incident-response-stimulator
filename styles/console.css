@@ -279,17 +279,23 @@ body.is-logged-in .dashboard .panel :is(.pane-lead, .page-status, .table-note, .
 .kv dt { color: var(--quiet); font-size: 14px; line-height: 1.45; }
 .kv dd { margin: 0; min-width: 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
 
-.figures {
+/* Situation panel: one status per row, label left and value right */
+.figures { display: grid; margin: 0; }
+.figures > div {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-  margin: 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  align-items: baseline;
+  gap: 8px 16px;
+  min-width: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
 }
-
-.figures > div { display: grid; align-content: start; gap: 4px; min-width: 0; }
-.figures dt { color: var(--quiet); font-size: 14px; line-height: 1.35; }
-.figures dd { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
-.figures .bar { margin-top: 4px; }
+.figures dt { color: var(--quiet); font-size: 14px; line-height: 1.45; }
+.figures dd { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; text-align: right; font-variant-numeric: tabular-nums; }
+.figures dd.is-quiet { color: var(--quiet); font-weight: 500; }
+.figures dd.is-warn { color: var(--amber); }
+.figures .bar { grid-column: 1 / -1; height: 4px; margin: 0; }
 
 .more > summary {
   display: inline-flex;
@@ -455,10 +461,13 @@ body.is-logged-in .dashboard .panel :is(.pane-lead, .page-status, .table-note, .
 /* ===== Dashboard ===== */
 .room { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
 .room-main { display: grid; gap: 20px; min-width: 0; }
-body.is-logged-in .dashboard .situation { display: grid; gap: 16px; }
-.situation .more { margin-top: 16px; }
-.situation .kv > div { grid-template-columns: minmax(0, 1fr) auto; }
-.situation .kv dd { text-align: right; }
+body.is-logged-in .dashboard .situation { display: block; padding-bottom: 8px; }
+body.is-logged-in .situation > h2 { margin: 0 0 12px; }
+.situation .more { border-top: 1px solid var(--rule); }
+.situation .more > summary { display: flex; justify-content: space-between; min-height: 44px; }
+.situation .more > summary::before { order: 1; margin-right: 4px; transform: rotate(45deg); }
+.situation .more[open] > summary::before { transform: rotate(-135deg) translate(-2px, -2px); }
+.situation .more > .figures { margin-top: 0; }
 
 /* The objectives read as one line of progress, so the current one can be the only highlighted box */
 body.is-logged-in .journey-item { padding: 4px 0; border: 0; background: none; }
@@ -619,7 +628,7 @@ body.is-logged-in .view-buttons .view-btn { font-size: 12px; }
 /* ===== Smaller screens ===== */
 @media (max-width: 1099px) {
   .room { grid-template-columns: minmax(0, 1fr); }
-  .room .figures { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .room .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
 }
 
 @media (max-width: 860px) {
@@ -627,7 +636,6 @@ body.is-logged-in .view-buttons .view-btn { font-size: 12px; }
   .detail-pane { position: static; padding: 20px 0 0; border-left: 0; border-top: 1px solid var(--rule); }
   .hypothesis { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .hypothesis-main { grid-column: 1 / -1; }
-  .room .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .difficulty-row { grid-template-columns: auto minmax(0, 1fr); }
   .difficulty-row p { grid-column: 1 / -1; }
 }
@@ -639,7 +647,7 @@ body.is-logged-in .view-buttons .view-btn { font-size: 12px; }
   .kv > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   body.is-logged-in .dashboard #siemTable { min-width: 820px; }
   body.is-logged-in .dashboard #assetStateGrid { min-width: 760px; }
-  .situation .kv > div { grid-template-columns: minmax(0, 1fr) auto; }
+  .room .figures { grid-template-columns: minmax(0, 1fr); }
   body.is-logged-in .dashboard .inbox-alert { grid-template-columns: minmax(0, 1fr) auto; }
   .inbox-time, .inbox-content, .inbox-badges { grid-column: 1; }
   .inbox-badges { justify-content: flex-start; margin-top: 4px; }

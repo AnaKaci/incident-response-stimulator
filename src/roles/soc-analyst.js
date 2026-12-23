@@ -1,7 +1,7 @@
 (function registerSocAnalystPartials() {
   window.SimulatorRolePartials = window.SimulatorRolePartials || {};
   window.SimulatorRolePartials.socAnalyst = {
-    // Dashboard, Situation panel: four figures to act on, the rest one click away.
+    // Dashboard, Situation panel: four rows to act on, the rest one click away.
     situation: `
         <div class="analyst-only">
           <dl class="figures">
@@ -11,13 +11,13 @@
             <div><dt>Records accessed</dt><dd id="recordsExposed">Unknown</dd></div>
           </dl>
           <details class="more">
-            <summary>All metrics</summary>
-            <dl class="kv">
+            <summary>More metrics</summary>
+            <dl class="figures">
               <div><dt>Attacker progress</dt><dd id="attackerProgressMetric">0%</dd></div>
-              <div><dt>Business impact</dt><dd id="loss">LOW</dd></div>
+              <div><dt>Business impact</dt><dd id="loss">Low</dd></div>
               <div><dt>Assets affected</dt><dd id="assetsAffected">1</dd></div>
-              <div><dt>Time to detect (MTTD)</dt><dd id="mttdMetric">--</dd></div>
-              <div><dt>Time to contain (MTTC)</dt><dd id="mttcMetric">--</dd></div>
+              <div><dt>Time to detect (MTTD)</dt><dd id="mttdMetric">Not yet</dd></div>
+              <div><dt>Time to contain (MTTC)</dt><dd id="mttcMetric">Not yet</dd></div>
             </dl>
           </details>
         </div>`,

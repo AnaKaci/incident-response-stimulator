@@ -347,7 +347,14 @@
       return lower.charAt(0).toUpperCase() + lower.slice(1);
     }
 
-    // The Situation panel: four figures up front, the rest folded under "All metrics".
+    // Situation values: grey while nothing is established, amber while it is being worked on.
+    function statusTone(value) {
+      if (/^(unknown|unconfirmed|not |0 \/|--)/i.test(value)) return "quiet";
+      if (/^(under (assessment|review)|in progress|pending|suspected|partial|likely|potential)/i.test(value)) return "warn";
+      return "";
+    }
+
+    // The Situation panel: four rows up front, the rest folded under "More metrics".
     // Cells are built once and then only updated, so ticking clocks never rebuild the panel.
     function renderFigures(container, items) {
       if (!container) return;
@@ -356,10 +363,10 @@
         const cells = list => list.map(item => `<div><dt>${item[0]}</dt><dd></dd></div>`).join("");
         container.dataset.figures = labels;
         container.innerHTML = `<dl class="figures">${cells(items.slice(0, 4))}</dl>
-          ${items.length > 4 ? `<details class="more"><summary>All metrics</summary><dl class="kv">${cells(items.slice(4))}</dl></details>` : ""}`;
+          ${items.length > 4 ? `<details class="more"><summary>More metrics</summary><dl class="figures">${cells(items.slice(4))}</dl></details>` : ""}`;
       }
       container.querySelectorAll("dd").forEach((cell, index) => {
-        const [, value, tone] = items[index];
+        const [, value, tone = statusTone(value)] = items[index];
         setText(cell, calm(value));
         cell.className = tone ? `is-${tone}` : "";
       });
@@ -1531,9 +1538,10 @@
       els.attackerProgressMetric.textContent = `${state.attackerProgress}%`;
       els.risk.textContent = `${state.risk}%`;
       els.evidence.textContent = `${state.evidence}%`;
-      els.loss.textContent = state.loss > 250000 ? "HIGH" : state.loss > 50000 ? "MEDIUM" : "LOW";
+      els.loss.textContent = state.loss > 250000 ? "High" : state.loss > 50000 ? "Medium" : "Low";
       els.assetsAffected.textContent = String(1 + Math.floor(state.attackerProgress / 34));
       els.recordsExposed.textContent = dataAccessStatus();
+      els.recordsExposed.className = `is-${statusTone(els.recordsExposed.textContent)}`;
       els.riskBar.style.width = `${state.risk}%`;
       els.evidenceBar.style.width = `${state.evidence}%`;
       const workflowStage = workflowAttackStage();
@@ -1546,8 +1554,9 @@
       const detected = state.detectedTime !== null;
       const contained = state.risk < 35 || state.appliedRecs.contain || state.containmentTime !== null;
       if (contained && state.containmentTime === null) state.containmentTime = state.elapsedSeconds;
-      els.mttdMetric.textContent = detected ? `${Math.max(1, Math.floor(state.detectedTime / 60))}m` : "--";
-      els.mttcMetric.textContent = contained ? `${Math.max(2, Math.floor((state.containmentTime || state.elapsedSeconds) / 60))}m` : "--";
+      els.mttdMetric.textContent = detected ? `${Math.max(1, Math.floor(state.detectedTime / 60))}m` : "Not yet";
+      els.mttcMetric.textContent = contained ? `${Math.max(2, Math.floor((state.containmentTime || state.elapsedSeconds) / 60))}m` : "Not yet";
+      [els.mttdMetric, els.mttcMetric].forEach(cell => { cell.className = `is-${statusTone(cell.textContent)}`; });
       els.serviceHealthMetric.textContent = `${state.serviceHealth}%`;
       els.serviceHealthBar.style.width = `${state.serviceHealth}%`;
       const minutes = Math.floor(state.elapsedSeconds / 60).toString().padStart(2, "0");
@@ -1891,7 +1900,7 @@
         ["Business impact", state.loss > 120000 ? "HIGH" : state.loss > 20000 ? "MEDIUM" : "LOW"],
         ["Data access", state.recordsExposed === null ? "SUSPECTED" : "CONFIRMED"],
         ["Severity", "HIGH"],
-        ["Customer impact", state.recordsExposed === null ? "Low, exposure under review" : "ELEVATED"],
+        ["Customer impact", state.recordsExposed === null ? "Under review" : "ELEVATED"],
         ["Availability", `${state.serviceHealth}%`],
         ["Comms", Object.keys(state.commandComms).length >= 2 ? "ACTIVE" : "PENDING"]
       ]);
