@@ -599,6 +599,70 @@
     let scenarioRuntime = null;
     let scenarioCatalog = simulationTools.catalog || [];
 
+    // The WAF alert questionnaire is answered once per account. Its answers and the final report
+    // are kept apart from the exercise save, so restarting an exercise never clears them.
+    let questionnaire = null;
+    const questionnaireKey = () => exerciseKey().replace(EXERCISE_SAVE_KEY, "incident-response-simulator-questionnaire");
+    const allAnswered = () => phases.every((phase, index) => state.history[index]);
+
+    function saveQuestionnaire() {
+      const store = () => {
+        try { window.localStorage.setItem(questionnaireKey(), JSON.stringify(questionnaire)); } catch (error) { /* the account copy still works */ }
+      };
+      questionnaire.synced = false;
+      store();
+      const authApi = window.SimAuth;
+      if (!authApi || !authApi.user) return;
+      const uid = authApi.user.uid;
+      const record = questionnaire;
+      authApi.saveProfile({ questionnaire: JSON.stringify(record) }).then(() => {
+        if (questionnaire !== record || authApi.user?.uid !== uid) return;
+        record.synced = true;
+        store();
+      }).catch(() => { /* sent again at the next sign-in */ });
+    }
+
+    async function loadQuestionnaire() {
+      let record = null;
+      try { record = JSON.parse(window.localStorage.getItem(questionnaireKey()) || "null"); } catch (error) { record = null; }
+      const isLocal = Boolean(record?.answers);
+      if (!isLocal) {
+        try { record = JSON.parse((await window.SimAuth.loadProfile())?.questionnaire || "null"); } catch (error) { record = null; }
+      }
+      return { record: record?.answers?.length === phases.length ? record : null, resend: isLocal && !record.synced };
+    }
+
+    function completeQuestionnaire() {
+      state.answersCarried = false;
+      questionnaire = { completedAt: new Date().toISOString(), answers: state.history.slice(), report: buildReport() };
+      saveQuestionnaire();
+    }
+
+    // A later exercise reuses the saved answers; its phases then move on with the objectives.
+    function carryAnswers() {
+      state.history = questionnaire.answers.slice();
+      state.answersCarried = true;
+      state.score += questionnaire.answers.reduce((sum, item) => sum + (item.score || 0), 0);
+      state.phase = Math.min(state.objectiveStep || 0, phases.length - 1);
+    }
+
+    function renderQuestionnaire() {
+      const done = Boolean(questionnaire);
+      $("questions").hidden = done;
+      $("questionsDone").hidden = !done;
+      els.phaseTitle.textContent = done ? "WAF alert" : current().title;
+      if (!done) return;
+      if (state.role === "SOC Analyst" && state.scenarioStarted && !allAnswered()) carryAnswers();
+      const date = new Date(questionnaire.completedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+      $("questionsDoneText").textContent = `You finished on ${date}. Your answers are saved, so you won't be asked again. You can read them in the final report.`;
+    }
+
+    function openFinalReport() {
+      // The run that was answered can still move on, so its report is rebuilt; later runs show the saved one.
+      if (state.answersCarried) return showReport(questionnaire.report);
+      showReport();
+    }
+
     function saveSession(account) {
       try {
         const uid = window.SimAuth && window.SimAuth.user ? window.SimAuth.user.uid : null;
@@ -1171,6 +1235,7 @@
           evidence: state.evidence,
           loss: state.loss,
           history: state.history,
+          answersCarried: state.answersCarried,
           actionTimeline: state.actionTimeline,
           evidenceNotes: state.evidenceNotes,
           commanderAccepted: state.commanderAccepted,
@@ -1247,6 +1312,11 @@
         if (els.pauseSimulationBtn) els.pauseSimulationBtn.textContent = state.paused ? "Resume simulation" : "Pause simulation";
         initializeScenarioRuntime(payload.runtime);
         state.scenarioStarted = true;
+        state.answersCarried = Boolean(payload.state.answersCarried);
+        if (state.role === "SOC Analyst") {
+          if (!questionnaire && allAnswered()) completeQuestionnaire();
+          else if (questionnaire && !allAnswered()) carryAnswers();
+        }
         renderLogin();
         renderPhase();
         renderScenarioSelection();
@@ -1737,7 +1807,7 @@
           title: "Validate the WAF alert",
           text: "Decide whether the WAF alert is real exploitation or a false positive.",
           steps: [
-            { label: "Open the WAF alert", done: p[0][0], page: "wafalert", target: "#choices" },
+            { label: "Open the WAF alert", done: p[0][0], page: "wafalert", target: questionnaire ? "#questionsDone" : "#choices" },
             { label: "Search the logs for traffic from the same IP", done: p[0][1], page: "terminal", target: "#socCommandRun", prepare: prefill("search ip 198.51.100.24") },
             { label: "Add one piece of evidence to the case", done: p[0][2], page: "evidence", target: "#evidenceLogRows" }
           ]
@@ -1831,6 +1901,12 @@
         return;
       }
       if (!els.objectiveText) return;
+      // With saved answers there is no question to move the story on, so the objectives do it.
+      const phaseDue = Math.min(state.objectiveStep, phases.length - 1);
+      if (state.answersCarried && state.role === "SOC Analyst" && state.phase !== phaseDue) {
+        state.phase = phaseDue;
+        renderPhase();
+      }
       const position = missionPosition();
       const { objectives, index, objective } = position;
       if (objective.steps.every(step => step.done) && state.objectiveStep < objectives.length - 1) {
@@ -4340,6 +4416,9 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         renderKillLab();
         renderKillGame();
       }
+      // The final report belongs to the page it was opened from.
+      if (previousPage !== page) els.report.classList.remove("show");
+      if (page === "wafalert") renderQuestionnaire();
       if (page === "inbox") renderSocInbox();
       if (page === "scenarios") renderScenarioSelection();
       if (page === "siem") renderSiem();
@@ -4426,11 +4505,13 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       els.outcome.className = "outcome";
       els.outcome.innerHTML = "";
       els.next.disabled = true;
-      els.next.textContent = state.phase === phases.length - 1 ? "Close incident" : "Continue incident";
+      els.next.textContent = state.phase === phases.length - 1 ? "See final report" : "Next question";
+      $("choicesTitle").textContent = `Question ${state.phase + 1} of ${phases.length}: what do you do?`;
       state.selected = false;
       state.activeTab = "";
       state.activeEvent = 0;
       renderChoices();
+      renderQuestionnaire();
       renderEvidence();
       renderFeed();
       renderInvestigation();
@@ -4457,7 +4538,8 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         phase: current().title,
         choice: choice.label,
         outcome: choice.outcome,
-        tone: choice.tone
+        tone: choice.tone,
+        score: choice.score
       };
       els.choices.querySelectorAll("button").forEach(item => item.disabled = true);
       button.classList.add("selected", choice.tone);
@@ -4471,6 +4553,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       renderAI("next");
       renderPhases();
       renderObjective();
+      if (allAnswered()) completeQuestionnaire();
     }
 
     function next() {
@@ -4484,6 +4567,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         renderPhase();
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
+        renderQuestionnaire();
         showReport();
       }
     }
@@ -4518,13 +4602,12 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       ];
     }
 
-    // The final report: result and key figures on top, then one tab per question a reader has.
-    function showReport() {
+    // Everything the final report shows, as plain data, so a finished report can be saved with the account.
+    function buildReport() {
       const [title, text] = grade();
-      const decisions = state.history.filter(Boolean);
       const journey = incidentJourneyItems();
-      const journeyDone = journey.filter(item => item[1]).length;
-      const competencies = [
+      const falsePositives = state.inboxStatuses.travel === "DISMISSED" || state.inboxStatuses.powershell === "DISMISSED" ? 85 : 68;
+      const skills = [
         ["Detection", clamp(95 - state.attackerProgress * .25, 0, 100)],
         ["Investigation", clamp(state.evidence + Object.keys(state.collectedEvidence).length * 6, 0, 100)],
         ["Evidence preservation", clamp(state.evidence + (state.terminalLines.some(line => line.includes("snapshot")) ? 15 : 0), 0, 100)],
@@ -4533,15 +4616,38 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         ["Recovery", clamp(state.patchDeployed ? 88 : state.patchTested ? 65 : 35, 0, 100)],
         ["Reporting", clamp(Object.keys(state.selectedEvidence).length * 12 + state.evidence * .45, 0, 100)]
       ];
-      const score = Math.round(competencies.reduce((sum, item) => sum + item[1], 0) / competencies.length);
-      const falsePositives = state.inboxStatuses.travel === "DISMISSED" || state.inboxStatuses.powershell === "DISMISSED" ? 85 : 68;
       const clock = state.incidentClock;
-      const detectedAt = clock.detectedAt ?? state.detectedTime;
-      const containedAt = clock.containedAt ?? state.containmentTime;
-      const records = state.recordsExposed;
-      const missedEvidence = evidenceGameRows.filter(row => row.suspicious && !state.collectedEvidence[row.id]).map(row => `${row.id} ${row.source}`);
-      const attackerStory = state.actionTimeline.filter(item => item.actor === "Telemetry");
-      const status = journeyDone === journey.length ? "Closed" : title !== "Major incident" && (state.risk <= 35 || state.patchDeployed) ? "Resolved, follow-up work still open" : title;
+      return {
+        role: state.role,
+        text,
+        status: journey.every(item => item[1]) ? "Closed" : title !== "Major incident" && (state.risk <= 35 || state.patchDeployed) ? "Resolved, follow-up work still open" : title,
+        score: Math.round(skills.reduce((sum, item) => sum + item[1], 0) / skills.length),
+        skills: [...skills, ["False-positive handling", falsePositives]],
+        risk: state.risk,
+        evidence: state.evidence,
+        records: state.recordsExposed,
+        journey,
+        decisions: state.history.filter(Boolean),
+        missedEvidence: evidenceGameRows.filter(row => row.suspicious && !state.collectedEvidence[row.id]).map(row => `${row.id} ${row.source}`),
+        attackerStory: state.actionTimeline.filter(item => item.actor === "Telemetry").map(item => [item.time, item.action]),
+        clock: { ...clock, detectedAt: clock.detectedAt ?? state.detectedTime, containedAt: clock.containedAt ?? state.containmentTime },
+        downtime: Math.max(0, Math.round((100 - state.serviceHealth) * 14)),
+        patchTested: state.patchTested,
+        patchDeployed: state.patchDeployed,
+        legalDone: state.legalDecisionRecorded
+      };
+    }
+
+    // The final report: result and key figures on top, then one tab per question a reader has.
+    function showReport(saved = null) {
+      const report = saved || buildReport();
+      if (!saved && questionnaire && state.role === "SOC Analyst") {
+        questionnaire.report = report;
+        saveQuestionnaire();
+      }
+      const { decisions, journey, records, missedEvidence, attackerStory, clock } = report;
+      const { detectedAt, containedAt } = clock;
+      const journeyDone = journey.filter(item => item[1]).length;
       const kv = rows => `<dl class="kv is-prose">${rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>`;
       const steps = items => `<ol class="report-steps">${items.map(item => `<li>${item}</li>`).join("")}</ol>`;
       const bar = ([label, value]) => {
@@ -4561,14 +4667,14 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         <header class="report-top">
           <div class="report-title">
             <p class="report-id">INC-2026-0812</p>
-            <h2 id="reportHeading" tabindex="-1">${status}</h2>
-            <p>${text}</p>
+            <h2 id="reportHeading" tabindex="-1">${report.status}</h2>
+            <p>${report.text}</p>
           </div>
-          <p class="report-score"><strong>${score}</strong><span>out of 100<br>${state.role} score</span></p>
+          <p class="report-score"><strong>${report.score}</strong><span>out of 100<br>${report.role} score</span></p>
         </header>
         <dl class="signal-row report-facts">
-          <div><dt>Final risk</dt><dd>${state.risk}%</dd></div>
-          <div><dt>Evidence quality</dt><dd>${state.evidence}%</dd></div>
+          <div><dt>Final risk</dt><dd>${report.risk}%</dd></div>
+          <div><dt>Evidence quality</dt><dd>${report.evidence}%</dd></div>
           <div><dt>Records accessed</dt><dd>${records ? records.toLocaleString() : "Not confirmed"}</dd></div>
           <div><dt>Team steps finished</dt><dd>${journeyDone} of ${journey.length}</dd></div>
         </dl>
@@ -4581,14 +4687,14 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
           <button data-view-tab="next">What's next</button>
         </div>
         <div data-pane="final:score">
-          <ul class="score-list">${[...competencies, ["False-positive handling", falsePositives]].map(bar).join("")}</ul>
+          <ul class="score-list">${report.skills.map(bar).join("")}</ul>
           ${kv([["Evidence you missed", missedEvidence.length ? missedEvidence.join(", ") : "None. You collected all the critical evidence."]])}
         </div>
         <div data-pane="final:decisions">
           ${decisions.length ? `<ol class="line-list report-decisions">${decisions.map(item => {
             const [tone, word] = effect[item.tone] || ["", ""];
-            return `<li><div class="line-text"><b>${item.choice}</b><span>${item.outcome}</span></div>${word ? `<span class="report-effect ${tone}">${word}</span>` : ""}</li>`;
-          }).join("")}</ol>` : `<p>You made no phase decisions in this run. They are on the WAF Alert page.</p>`}
+            return `<li><div class="line-text"><b>${escapeHtml(item.choice)}</b><span>${escapeHtml(item.outcome)}</span></div>${word ? `<span class="report-effect ${tone}">${word}</span>` : ""}</li>`;
+          }).join("")}</ol>` : `<p>The SOC Analyst answers these questions on the WAF Alert page.</p>`}
           ${kv([["If nobody had acted", "18,420 records exposed and €92k in losses"]])}
         </div>
         <div data-pane="final:timeline">
@@ -4603,11 +4709,11 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
                 ${moment("Recovered", clock.recoveredAt)}
                 ${moment("Closed", clock.closedAt)}
               </ul>
-              ${kv([["Service downtime", duration(Math.max(0, Math.round((100 - state.serviceHealth) * 14)))]])}
+              ${kv([["Service downtime", duration(report.downtime)]])}
             </div>
             <div>
               <h3>What the attacker did</h3>
-              ${attackerStory.length ? `<div class="entry-list">${attackerStory.map(item => entryRow(item.time, item.action)).join("")}</div>` : `<p>The attacker made no recorded progress during this run.</p>`}
+              ${attackerStory.length ? `<div class="entry-list">${attackerStory.map(([time, action]) => entryRow(time, escapeHtml(action))).join("")}</div>` : `<p>The attacker made no recorded progress during this run.</p>`}
             </div>
           </div>
         </div>
@@ -4630,10 +4736,10 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
               <h3>Where it stands</h3>
               ${kv([
                 ["Containment", known(containedAt) ? `Contained at ${incidentTime(containedAt)}` : "Not recorded"],
-                ["Fix", state.patchDeployed ? "PATCH-204 deployed: parameterized query" : state.patchTested ? "PATCH-204 tested, not deployed yet" : "PATCH-204 not tested yet"],
-                ["Security tests", state.patchTested ? "3 of 3 passed; the exploit no longer works" : "Waiting for AppSec"],
-                ["Legal assessment", state.legalDecisionRecorded ? "Completed" : "Pending"],
-                ["Remaining risk", state.patchDeployed && state.legalDecisionRecorded ? "Very low" : state.patchTested ? "Low" : "Medium"]
+                ["Fix", report.patchDeployed ? "PATCH-204 deployed: parameterized query" : report.patchTested ? "PATCH-204 tested, not deployed yet" : "PATCH-204 not tested yet"],
+                ["Security tests", report.patchTested ? "3 of 3 passed; the exploit no longer works" : "Waiting for AppSec"],
+                ["Legal assessment", report.legalDone ? "Completed" : "Pending"],
+                ["Remaining risk", report.patchDeployed && report.legalDone ? "Very low" : report.patchTested ? "Low" : "Medium"]
               ])}
             </div>
           </div>
@@ -4751,6 +4857,8 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       state.evidence = 0;
       state.loss = 0;
       state.history = [];
+      state.answersCarried = false;
+      if (questionnaire && state.role === "SOC Analyst") carryAnswers();
       state.actionTimeline = [
         { time: "09:12", actor: "System", action: `${state.scenarioTitle || "Scenario"} initialized` }
       ];
@@ -5249,7 +5357,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
     }
 
     els.next.addEventListener("click", next);
-    els.finish.addEventListener("click", showReport);
+    els.finish.addEventListener("click", openFinalReport);
     els.restart.addEventListener("click", restart);
     els.generateReportBtn.addEventListener("click", () => {
       generateRoleReport();
@@ -5258,6 +5366,11 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       window.PageViews.show("report", "draft");
     });
     els.closeIncidentBtn.addEventListener("click", () => {
+      if (state.role === "SOC Analyst" && !questionnaire) {
+        showPage("wafalert");
+        toast("Answer the questions first", `The final report opens after the ${phases.length} questions on this page.`, "warn");
+        return;
+      }
       const requiredReadiness = state.role === "Legal/Compliance" ? 85 : 80;
       const blocking = closureBlockers();
       if (blocking.length) {
@@ -5761,12 +5874,17 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
         state.user = null;
         state.selectedLoginRole = null;
         state.scenarioStarted = false;
+        questionnaire = null;
         authMode = "signin";
         renderLogin();
         showPage("roles");
         finishRestoring();
         return;
       }
+      const answered = await loadQuestionnaire();
+      if (run !== authRun) return;
+      questionnaire = answered.record;
+      if (questionnaire && answered.resend) saveQuestionnaire();
       if (!state.loggedIn) restoreSavedSession();
       if (!state.loggedIn) {
         try {

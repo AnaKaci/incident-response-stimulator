@@ -66,13 +66,21 @@
             <button data-view-tab="briefing">Phase briefing</button>
           </div>
           <div data-pane="waf:decide">
-            <div class="story" id="story"></div>
-            <h3 id="choicesTitle">What do you do?</h3>
-            <div class="option-list" id="choices" role="group" aria-labelledby="choicesTitle"></div>
-            <div class="outcome" id="outcome" aria-live="polite"></div>
-            <div class="actions">
-              <button class="btn primary" id="next" type="button" disabled>Continue incident</button>
-              <button class="btn ghost" id="finish" type="button">Final report</button>
+            <div class="questions" id="questions">
+              <div class="story" id="story"></div>
+              <h3 id="choicesTitle">What do you do?</h3>
+              <div class="option-list" id="choices" role="group" aria-labelledby="choicesTitle"></div>
+              <div class="outcome" id="outcome" aria-live="polite"></div>
+              <div class="actions">
+                <button class="btn primary" id="next" type="button" disabled>Next question</button>
+              </div>
+            </div>
+            <div class="questions" id="questionsDone" hidden>
+              <h3>You have answered all the questions</h3>
+              <p id="questionsDoneText"></p>
+              <div class="actions">
+                <button class="btn primary" id="finish" type="button">Open final report</button>
+              </div>
             </div>
           </div>
           <div data-pane="waf:briefing">

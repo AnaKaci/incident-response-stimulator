@@ -884,3 +884,10 @@ body.is-logged-in .report.show { grid-template-columns: minmax(0, 1fr); gap: 20p
   .report .line-list > li { flex-wrap: nowrap; align-items: flex-start; }
   .report .report-decisions > li { flex-wrap: wrap; }
 }
+
+/* ===== Questionnaire ===== */
+.questions:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+/* The line that opens a page runs as wide as the content under it */
+body.is-logged-in .dashboard .panel p.pane-lead,
+body.is-logged-in .dashboard [data-pane="waf:decide"] .questions p,
+body.is-logged-in .report .report-title p { max-width: none; }
