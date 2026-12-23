@@ -9,7 +9,7 @@ const phases = [
         terminal: "flag{union_select_customer_dump}\nGET /customers?id=12 UNION SELECT email,password_hash FROM users--",
         mini: "$ socctl create-incident --severity high\nincident_id=INC-2026-0812\nowner=SOC-L2\nstatus=triage",
         story: "You found a SQL Injection in the customer portal. In the CTF, that proves the exploit. In a real company, the same payload means an attacker may have queried customer data before you arrived. Your first decision determines whether this is handled as a controlled incident or an ignored vulnerability.",
-        translation: "The technical flag becomes an indicator of compromise. The real question is not only 'can we patch it?' but 'has it already been exploited?'.",
+        translation: "The technical flag becomes an indicator of compromise. Before you patch, find out whether someone has already used it.",
         feed: [
           { time: "09:12", title: "WAF alert", summary: "UNION SELECT pattern on /customers?id=", source: "Edge WAF", severity: "High", impact: "Active exploit traffic is reaching the portal.", response: "Switch SQLi rule from monitor to block after confirming false-positive risk.", detail: "The payload matches the same technique used to retrieve the CTF flag. In production this is treated as a live exploitation signal." },
           { time: "09:13", title: "Database anomaly", summary: "users table reads are 8x above baseline", source: "DB audit", severity: "High", impact: "Sensitive rows may have been enumerated.", response: "Preserve query logs, identify affected fields, and correlate with web requests.", detail: "A normal customer profile request should not scan tens of thousands of rows from the users table." },
@@ -21,7 +21,7 @@ const phases = [
             log: "09:10:21 198.51.100.24 GET /customers?id=12\n09:10:28 198.51.100.24 GET /customers?id=12 UNION SELECT email,password_hash FROM users--\n09:11:02 198.51.100.24 GET /customers?id=12 UNION SELECT card_last4,phone FROM customers--"
           },
           "Database": {
-            explain: "The database behavior shows this was not just a harmless scan.",
+            explain: "The database audit logged 247 records read, so the payload did more than scan.",
             log: "query: SELECT email,password_hash FROM users WHERE customer_id IN impacted_session_scope\nrecords accessed: 247\nrole: web_portal_ro"
           },
           "Business impact": {
@@ -48,7 +48,7 @@ const phases = [
         feed: [
           { time: "09:22", title: "SIEM correlation", summary: "Same IP attempted /admin/export before SQLi", source: "SIEM", severity: "High", impact: "The actor may have attempted bulk export before exploiting SQLi.", response: "Search the IP, user-agent, and session IDs across 30 days.", detail: "Correlation turns isolated alerts into a timeline: reconnaissance, exploitation, then possible data access." },
           { time: "09:25", title: "IAM alert", summary: "web_portal_ro used from an unusual execution path", source: "Identity logs", severity: "Medium", impact: "The service role may be abused beyond expected application flow.", response: "Rotate the credential and restrict the role while preserving authentication logs.", detail: "Read-only credentials can still cause a breach if they expose sensitive tables." },
-          { time: "09:27", title: "Legal message", summary: "Do we have confirmed customer data exposure?", source: "Legal", severity: "Medium", impact: "Notification obligations depend on evidence-backed scope.", response: "Separate confirmed, likely, and unknown facts in the incident record.", detail: "Legal does not need panic. Legal needs facts, timestamps, affected data classes, and confidence levels." }
+          { time: "09:27", title: "Legal message", summary: "Do we have confirmed customer data exposure?", source: "Legal", severity: "Medium", impact: "Notification obligations depend on evidence-backed scope.", response: "Separate confirmed, likely, and unknown facts in the incident record.", detail: "Legal needs facts, timestamps, the kinds of data affected, and how confident you are in each." }
         ],
         evidence: {
           "SIEM": {
@@ -116,9 +116,9 @@ const phases = [
         story: "The exploit path is controlled. Now the company needs a clear record: what happened, what data may have been touched, what actions were taken, and what changes prevent the same weakness from returning.",
         translation: "A real incident does not end with a flag or a patch. It ends with evidence-backed reporting, ownership, lessons learned, and durable fixes.",
         feed: [
-          { time: "10:02", title: "SOC update", summary: "No SQLi payloads passed after WAF block", source: "SOC", severity: "Low", impact: "Containment appears effective.", response: "Continue monitoring and validate patch telemetry.", detail: "Good containment is measured, not assumed. Watch both security and application health signals." },
+          { time: "10:02", title: "SOC update", summary: "No SQLi payloads passed after WAF block", source: "SOC", severity: "Low", impact: "Containment appears effective.", response: "Continue monitoring and validate patch telemetry.", detail: "Check that containment is working. Watch the security signals and the application health together." },
           { time: "10:11", title: "Legal request", summary: "Need written scope and evidence summary", source: "Legal", severity: "Medium", impact: "External communication may depend on the report.", response: "Deliver confirmed facts, likely exposure, unknowns, and next update time.", detail: "A precise report prevents both under-reporting and unnecessary alarm." },
-          { time: "10:20", title: "CTO request", summary: "Prepare post-incident actions for board update", source: "Executive", severity: "Medium", impact: "Leadership needs risk reduction, not just technical detail.", response: "Translate the incident into control improvements and owners.", detail: "The board cares about customer risk, business exposure, and whether the same incident can happen again." }
+          { time: "10:20", title: "CTO request", summary: "Prepare post-incident actions for board update", source: "Executive", severity: "Medium", impact: "Leadership wants to know what will lower the risk.", response: "Translate the incident into control improvements and owners.", detail: "The board cares about customer risk, business exposure, and whether the same incident can happen again." }
         ],
         evidence: {
           "Timeline": {

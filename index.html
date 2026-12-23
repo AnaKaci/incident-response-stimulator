@@ -25,8 +25,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles/main.css?v=dev">
+  <link rel="stylesheet" href="styles/console.css?v=dev">
 </head>
 <body>
+  <a class="skip-link" id="skipLink" href="#mainContent">Skip to the page content</a>
   <div class="login-lightning-webgl" aria-hidden="true">
     <canvas id="loginLightningCanvas"></canvas>
   </div>
@@ -46,7 +48,7 @@
       <section class="panel login-panel" id="loginPanel"></section>
     </div>
 
-    <nav class="app-nav" id="appNav" aria-label="Simulator views">
+    <nav class="app-nav" id="appNav" aria-label="Simulator pages">
       <div class="nav-head">
         <span class="nav-head-title">Menu</span>
         <button class="nav-close" id="navClose" type="button" aria-label="Close menu">
@@ -55,27 +57,28 @@
       </div>
       <div class="nav-group" role="group" aria-labelledby="nav-group-exercise">
         <span class="nav-group-label" id="nav-group-exercise">Exercise</span>
-        <button class="nav-btn" type="button" data-page="scenarios" id="scenarioNavBtn">Scenarios</button>
         <button class="nav-btn active" type="button" data-page="warroom" id="warRoomNavBtn">Dashboard</button>
+        <button class="nav-btn" type="button" data-page="scenarios" id="scenarioNavBtn">Scenarios</button>
       </div>
+      <!-- Investigation pages are listed in the order an analyst works through them -->
       <div class="nav-group" role="group" aria-labelledby="nav-group-investigate">
         <span class="nav-group-label" id="nav-group-investigate">Investigate</span>
-        <button class="nav-btn" type="button" data-page="wafalert" id="wafAlertNavBtn">WAF Alert</button>
-        <button class="nav-btn" type="button" data-page="attackmap">Attack Map</button>
-        <button class="nav-btn" type="button" data-page="terminal">SOC Terminal</button>
         <button class="nav-btn" type="button" data-page="inbox" id="inboxNavBtn">SOC Inbox</button>
+        <button class="nav-btn" type="button" data-page="wafalert" id="wafAlertNavBtn">WAF Alert</button>
+        <button class="nav-btn" type="button" data-page="terminal">SOC Terminal</button>
         <button class="nav-btn" type="button" data-page="siem" id="siemNavBtn">SIEM</button>
         <button class="nav-btn" type="button" data-page="evidence">Evidence Center</button>
+        <button class="nav-btn" type="button" data-page="attackmap">Attack Map</button>
         <button class="nav-btn" type="button" data-page="hypotheses" id="hypothesesNavBtn">Hypotheses</button>
         <button class="nav-btn" type="button" data-page="killlab">Kill Chain Lab</button>
       </div>
       <div class="nav-group" role="group" aria-labelledby="nav-group-respond">
         <span class="nav-group-label" id="nav-group-respond">Respond</span>
-        <button class="nav-btn" type="button" data-page="assets" id="assetsNavBtn">Assets</button>
         <button class="nav-btn" type="button" data-page="appsec">AppSec</button>
         <button class="nav-btn" type="button" data-page="legal">Legal</button>
         <button class="nav-btn" type="button" data-page="approvals">Approvals</button>
         <button class="nav-btn" type="button" data-page="comms">Comms</button>
+        <button class="nav-btn" type="button" data-page="assets" id="assetsNavBtn">Assets</button>
         <button class="nav-btn" type="button" data-page="ai">AI Copilot</button>
       </div>
       <div class="nav-group" role="group" aria-labelledby="nav-group-close-out">
@@ -90,18 +93,25 @@
     </nav>
     <div class="nav-backdrop" id="navBackdrop" aria-hidden="true"></div>
 
-    <section class="incident-command" aria-label="Active incident">
-      <div><span class="red-dot"></span><strong>INCIDENT ACTIVE</strong><p class="small">Possible Web Exploitation on customer-portal-prod. Status: UNCONFIRMED until evidence is collected.</p></div>
-      <div><span class="small">Elapsed</span><div class="incident-clock" id="incidentTimer">00:00</div></div>
-      <div><span class="small">Attacker stage</span><div class="attacker-stage" id="attackerStage">RECON</div></div>
+    <!-- Case bar: which incident, how long, how far the attacker is, and the exercise controls -->
+    <section class="case-bar" aria-label="Active incident">
+      <div class="case-name">
+        <span class="red-dot" aria-hidden="true"></span>
+        <strong>Incident active</strong>
+        <span class="case-target">customer-portal-prod</span>
+      </div>
+      <dl class="case-facts">
+        <div><dt>Elapsed</dt><dd class="incident-clock" id="incidentTimer">00:00</dd></div>
+        <div><dt>Attacker stage</dt><dd class="attacker-stage" id="attackerStage">RECON</dd></div>
+      </dl>
       <div class="sim-controls" aria-label="Simulation controls">
         <button class="btn ghost" id="pauseSimulationBtn" type="button">Pause simulation</button>
-        <button class="btn ghost" id="saveExerciseBtn" type="button">Save exercise</button>
         <div class="exercise-menu-wrap">
           <button class="btn ghost exercise-menu-toggle" id="exerciseMenuToggle" type="button" aria-expanded="false" aria-controls="exerciseMenu">More</button>
           <div class="exercise-menu" id="exerciseMenu" hidden>
-            <button class="btn ghost" id="restart" type="button">Restart current scenario</button>
+            <button class="btn ghost" id="saveExerciseBtn" type="button">Save exercise</button>
             <button class="btn ghost" id="resumeExerciseBtn" type="button">Resume saved</button>
+            <button class="btn ghost" id="restart" type="button">Restart current scenario</button>
             <label class="exercise-menu-speed">
               <span>Speed</span>
               <select id="demoSpeedSelect" aria-label="Demo speed">
@@ -113,31 +123,10 @@
           </div>
         </div>
       </div>
-      <div class="live-strip" aria-label="Real-time incident telemetry">
-        <div class="live-chip"><b id="livePacketLabel">Packet stream</b><span id="livePacket">waiting for signal</span></div>
-        <div class="live-chip"><b id="liveSiemLabel">SIEM correlation</b><span id="liveSiem">building timeline</span></div>
-        <div class="live-chip"><b id="liveDbLabel">DB audit</b><span id="liveDb">watching queries</span></div>
-        <div class="live-chip"><b id="liveResponderLabel">Responder action</b><span id="liveResponder">triage active</span></div>
-      </div>
     </section>
 
     <section class="dashboard">
-      <aside class="left">
-        <div class="panel card flag-card">
-          <strong>CTF Origin</strong>
-          <p class="small">Original CTF signal available. Production incident requires independent validation.</p>
-          <button class="ctf-toggle" id="ctfToggle" type="button">View original CTF evidence</button>
-          <div class="terminal ctf-hidden" id="flagTerminal"></div>
-        </div>
-
-        <div data-role-partial="socAnalyst:leftMetrics"></div>
-        <div data-role-partial="incidentCommander:leftMetrics"></div>
-        <div data-role-partial="appsecEngineer:leftMetrics"></div>
-        <div data-role-partial="legalCompliance:leftMetrics"></div>
-
-      </aside>
-
-      <main class="center">
+      <main class="center" id="mainContent" tabindex="-1">
         <!-- "Your next step": the current objective and the one thing to do next, on every work page -->
         <section class="mission-bar" id="missionBar" aria-label="Your next step" aria-live="polite" hidden></section>
 
@@ -152,145 +141,197 @@
 
         <div class="page-section" data-page-section="scenarios">
           <section class="panel simulation-card">
-            <div class="scenario-head">
-              <div>
-                <h2>Scenario Selection</h2>
-                <p class="small">Choose the incident and difficulty before starting the exercise. Ground truth remains hidden from responder workspaces.</p>
-              </div>
-              <div class="scenario-controls">
-                <label class="small" for="scenarioDifficulty">Difficulty</label>
-                <select id="scenarioDifficulty" aria-label="Exercise difficulty">
-                  <option value="Beginner">Beginner</option>
-                  <option value="Intermediate" selected>Intermediate</option>
-                  <option value="Advanced">Advanced</option>
-                  <option value="Expert">Expert</option>
-                </select>
-              </div>
+            <h2>Scenario Selection</h2>
+            <p class="small">Choose the incident and difficulty before starting the exercise. Ground truth remains hidden from responder workspaces.</p>
+            <div class="difficulty-row">
+              <label for="scenarioDifficulty">Difficulty</label>
+              <select id="scenarioDifficulty">
+                <option value="Beginner">Beginner</option>
+                <option value="Intermediate" selected>Intermediate</option>
+                <option value="Advanced">Advanced</option>
+                <option value="Expert">Expert</option>
+              </select>
+              <p id="difficultyNote"></p>
             </div>
-            <div class="scenario-grid" id="scenarioCatalog"></div>
+            <div id="scenarioCatalog"></div>
+          </section>
+          <section class="panel" id="scenarioUpcomingPanel">
+            <h2>In development</h2>
+            <ul class="line-list" id="scenarioUpcoming"></ul>
           </section>
         </div>
 
+        <!-- Dashboard: what to do now, the four figures that matter, and everything else one tab away -->
         <div class="page-section active" data-page-section="warroom">
-        <div data-role-partial="incidentCommander:warroom"></div>
-        <div data-role-partial="appsecEngineer:warroom"></div>
-        <section class="panel current-objective">
-          <ol class="mission-journey" id="missionJourney" aria-label="Objectives in this exercise"></ol>
-          <div>
-            <h2 id="objectiveTitle">Current objective</h2>
-            <p class="small" id="objectiveText"></p>
+          <div class="room">
+            <div class="room-main">
+              <div data-role-partial="incidentCommander:decision"></div>
+              <section class="panel current-objective">
+                <ol class="mission-journey" id="missionJourney" aria-label="Objectives in this exercise"></ol>
+                <div>
+                  <h2 id="objectiveTitle">Current objective</h2>
+                  <p class="small" id="objectiveText"></p>
+                </div>
+                <ol class="mission-steps" id="missionSteps" aria-label="Steps for this objective"></ol>
+              </section>
+            </div>
+            <aside class="panel situation" aria-labelledby="situationTitle">
+              <h2 id="situationTitle">Situation</h2>
+              <div data-role-partial="socAnalyst:situation"></div>
+              <div data-role-partial="incidentCommander:situation"></div>
+              <div data-role-partial="appsecEngineer:situation"></div>
+              <div data-role-partial="legalCompliance:situation"></div>
+            </aside>
           </div>
-          <ol class="mission-steps" id="missionSteps" aria-label="Steps for this objective"></ol>
-          <div class="objective-actions" id="objectiveActions" hidden></div>
-        </section>
-        <section class="panel card phase-panel">
-          <h2 id="phasePanelTitle">Incident Phases</h2>
-          <div class="phase-list" id="phases" role="list"></div>
-        </section>
+
+          <section class="panel room-log">
+            <div class="view-tabs" data-view-tabs="room" aria-label="Incident details">
+              <button data-view-tab="people" data-view-roles="commander">Stakeholders</button>
+              <button data-view-tab="overview" data-view-roles="appsec">Remediation</button>
+              <button data-view-tab="feed">Live feed</button>
+              <button data-view-tab="checks" data-view-roles="soc">Quick checks</button>
+              <button data-view-tab="impact" data-view-roles="soc commander">Impact</button>
+              <button data-view-tab="timeline">Timeline</button>
+              <button data-view-tab="background">Background</button>
+            </div>
+            <div data-role-partial="incidentCommander:people"></div>
+            <div data-role-partial="appsecEngineer:overview"></div>
+            <div data-pane="room:feed">
+              <dl class="signal-row" aria-label="Real-time incident telemetry">
+                <div><dt id="livePacketLabel">Packet stream</dt><dd id="livePacket">waiting for signal</dd></div>
+                <div><dt id="liveSiemLabel">SIEM correlation</dt><dd id="liveSiem">building timeline</dd></div>
+                <div><dt id="liveDbLabel">DB audit</dt><dd id="liveDb">watching queries</dd></div>
+                <div><dt id="liveResponderLabel">Responder action</dt><dd id="liveResponder">triage active</dd></div>
+              </dl>
+              <div data-role-partial="socAnalyst:feed"></div>
+            </div>
+            <div data-role-partial="socAnalyst:checks"></div>
+            <div data-pane="room:impact">
+              <div data-role-partial="socAnalyst:impact"></div>
+              <div data-role-partial="incidentCommander:impact"></div>
+            </div>
+            <div data-pane="room:timeline">
+              <div class="phase-panel">
+                <h3 id="phasePanelTitle">Incident Phases</h3>
+                <div class="phase-list" id="phases" role="list"></div>
+              </div>
+              <div class="split">
+                <div>
+                  <h3>Recent actions</h3>
+                  <div class="entry-list" id="recentActions"></div>
+                </div>
+                <div data-role-partial="incidentCommander:log"></div>
+              </div>
+            </div>
+            <div data-pane="room:background">
+              <div class="split">
+                <div data-role-partial="socAnalyst:translation"></div>
+                <div>
+                  <h3>CTF origin</h3>
+                  <p>Original CTF signal available. Production incident requires independent validation.</p>
+                  <button class="btn ghost" id="ctfToggle" type="button">View original CTF evidence</button>
+                  <div class="terminal ctf-hidden" id="flagTerminal"></div>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
 
         <div class="page-section" data-page-section="siem">
           <section class="panel simulation-card">
-            <div class="siem-head">
-              <div>
-                <h2>Mini SIEM</h2>
-                <p class="small">Search scenario telemetry, pivot on indicators, and collect evidence from discovered events.</p>
-              </div>
-              <span class="session-badge" id="siemTelemetryCount">Telemetry loading</span>
-            </div>
+            <h2>Mini SIEM</h2>
+            <p class="small">Search scenario telemetry, pivot on indicators, and collect evidence from discovered events.</p>
             <form class="siem-query-row" id="siemQueryForm">
               <input id="siemQueryInput" type="text" autocomplete="off" spellcheck="false" aria-label="SIEM query" value="search src_ip=&quot;198.51.100.24&quot;">
               <button class="btn primary" type="submit">Run query</button>
             </form>
-            <div class="query-examples" id="queryExamples"></div>
-            <div class="siem-summary" id="siemSummary"></div>
-            <div class="siem-table-wrap">
-              <table class="siem-table" id="siemTable"></table>
+            <div class="saved-searches">
+              <span id="savedSearchesLabel">Saved searches</span>
+              <div class="query-examples" id="queryExamples" role="group" aria-labelledby="savedSearchesLabel"></div>
             </div>
+            <div id="siemSummary"></div>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Query results">
+              <table class="data-table" id="siemTable"></table>
+            </div>
+            <p class="table-note" id="siemTelemetryCount"></p>
           </section>
         </div>
 
         <div class="page-section" data-page-section="hypotheses">
           <section class="panel simulation-card">
-            <div class="siem-head">
-              <div>
-                <h2>Incident Hypotheses</h2>
-                <p class="small">Track what is confirmed, likely, possible, unknown, or rejected based on collected evidence.</p>
-              </div>
-              <span class="session-badge" id="knowledgeBadge">Player knowledge</span>
-            </div>
-            <div class="hypothesis-grid" id="hypothesisGrid"></div>
-            <div class="workspace-card">
-              <h3>Create hypothesis</h3>
-              <div class="hypothesis-form">
-                <input id="newHypothesisTitle" type="text" placeholder="Example: Persistence is still active">
-                <button class="btn primary" id="addHypothesisBtn" type="button">Add hypothesis</button>
-              </div>
-            </div>
+            <h2>Incident Hypotheses</h2>
+            <p class="small">Track what is confirmed, likely, possible, unknown, or rejected based on collected evidence.</p>
+            <p class="page-status" id="knowledgeBadge"></p>
+            <div class="hypothesis-list" id="hypothesisGrid"></div>
+            <form class="hypothesis-form" id="hypothesisForm">
+              <label for="newHypothesisTitle">Add your own</label>
+              <input id="newHypothesisTitle" type="text" placeholder="Example: Persistence is still active">
+              <button class="btn" id="addHypothesisBtn" type="submit">Add hypothesis</button>
+            </form>
           </section>
         </div>
 
         <div class="page-section" data-page-section="assets">
           <section class="panel simulation-card">
-            <div class="siem-head">
-              <div>
-                <h2>Assets, Services, and Tasks</h2>
-                <p class="small">Containment changes simulated systems. Balance security, availability, business impact, and evidence preservation.</p>
-              </div>
-              <span class="session-badge" id="assetScenarioBadge">Environment state</span>
+            <h2>Assets, Services, and Tasks</h2>
+            <p class="small">Containment changes simulated systems. Balance security, availability, business impact, and evidence preservation.</p>
+            <div class="view-tabs" data-view-tabs="assets" aria-label="Assets views">
+              <button data-view-tab="services">Services</button>
+              <button data-view-tab="systems">Systems</button>
+              <button data-view-tab="contain">Contain</button>
+              <button data-view-tab="tasks">Tasks</button>
             </div>
-            <div class="workspace-grid">
-              <div class="workspace-card">
-                <h3>Service Health</h3>
-                <div class="service-health-grid" id="serviceHealthGrid"></div>
-              </div>
-              <div class="workspace-card">
-                <h3>Containment Actions</h3>
-                <div class="tool-chain" id="containmentActionGrid"></div>
-              </div>
+            <div data-pane="assets:services">
+              <div class="table-scroll"><table class="data-table" id="serviceHealthGrid"></table></div>
             </div>
-            <div class="asset-grid" id="assetStateGrid"></div>
-            <div class="workspace-card">
-              <h3>Incident Tasks</h3>
-              <div class="task-list" id="incidentTaskList"></div>
+            <div data-pane="assets:systems">
+              <div class="table-scroll"><table class="data-table" id="assetStateGrid"></table></div>
+            </div>
+            <div data-pane="assets:contain">
+              <p class="pane-lead">Each action takes effect straight away and shows up in service health.</p>
+              <div class="option-list" id="containmentActionGrid"></div>
+            </div>
+            <div data-pane="assets:tasks">
+              <ul class="line-list" id="incidentTaskList"></ul>
             </div>
           </section>
         </div>
 
         <div class="page-section" data-page-section="ai">
-        <section class="panel showcase-panel">
-          <div class="ai-header">
-            <div>
-              <h2 id="aiPanelTitle">AI Incident Copilot</h2>
-              <p class="small">Simulated AI analysis that explains what matters now, what to ask next, and which response actions reduce risk.</p>
+          <section class="panel showcase-panel">
+            <h2 id="aiPanelTitle">AI Incident Copilot</h2>
+            <p class="small">Simulated AI analysis that explains what matters now, what to ask next, and which response actions reduce risk.</p>
+            <div class="view-tabs" data-view-tabs="ai" aria-label="Copilot views">
+              <button data-view-tab="ask">Ask</button>
+              <button data-view-tab="actions">Suggested actions</button>
+              <button data-view-tab="signals">Signals</button>
             </div>
-            <span class="ai-status">ANALYZING LIVE SIGNALS</span>
-          </div>
-          <div class="pulse-ticker">
-            <div class="ticker-track" id="tickerTrack"></div>
-          </div>
-          <div class="ai-grid">
-            <div class="radar-wrap">
-              <canvas id="riskRadar" aria-label="AI risk radar showing exploit, data, evidence, business, and recovery dimensions"></canvas>
-            </div>
-            <div class="ai-chat">
-              <div class="ai-answer" id="aiAnswer"></div>
+            <div data-pane="ai:ask">
               <div class="prompt-row" id="promptRow">
                 <button class="prompt-btn" type="button" data-prompt="why">Why?</button>
                 <button class="prompt-btn" type="button" data-prompt="missing">What evidence is missing?</button>
                 <button class="prompt-btn" type="button" data-prompt="challenge">Challenge hypothesis</button>
               </div>
+              <div class="ai-answer" id="aiAnswer"></div>
             </div>
-          </div>
-          <div class="ai-live-grid">
-            <div class="ai-stream" id="aiStream"></div>
-            <div class="confidence-panel">
-              <h3>AI Confidence Signals</h3>
-              <div id="confidenceRows"></div>
+            <div data-pane="ai:actions">
+              <p class="pane-lead">The copilot suggests; you review the trade-off and decide.</p>
+              <ul class="line-list" id="recommendations"></ul>
             </div>
-          </div>
-          <div class="recommendations" id="recommendations"></div>
-        </section>
+            <div data-pane="ai:signals">
+              <div class="split">
+                <div class="radar-wrap">
+                  <canvas id="riskRadar" aria-label="AI risk radar showing exploit, data, evidence, business, and recovery dimensions"></canvas>
+                </div>
+                <div>
+                  <h3>Confidence</h3>
+                  <div id="confidenceRows"></div>
+                  <h3>Latest from the copilot</h3>
+                  <div class="entry-list" id="aiStream"></div>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
 
         <div class="page-section" data-page-section="killlab">
@@ -346,50 +387,53 @@
           <section class="panel simulation-card">
             <h2>Approval Workflow</h2>
             <p class="small">SOC can request high-impact actions; Incident Commander can approve or reject.</p>
-            <div class="workspace-grid">
-              <div class="workspace-card analyst-only">
-                <h3>Create handoff / approval request</h3>
-                <button class="btn primary" id="requestIsolationBtn" type="button">Request portal isolation</button>
-                <button class="btn" id="requestLegalBtn" type="button">Request legal notification review</button>
-              </div>
-              <div class="workspace-card">
-                <h3>Commander queue</h3>
-                <div id="approvalQueue" class="readiness-list"></div>
-              </div>
+            <div class="request-row analyst-only">
+              <span>Need a decision from another role?</span>
+              <button class="btn primary" id="requestIsolationBtn" type="button">Request portal isolation</button>
+              <button class="btn" id="requestLegalBtn" type="button">Request legal notification review</button>
             </div>
+            <ul class="line-list" id="approvalQueue"></ul>
           </section>
         </div>
 
         <div data-role-partial="socAnalyst:incidentFlow"></div>
 
         <div class="page-section" data-page-section="evidence">
-        <section class="panel">
-          <div class="tabs" id="tabs"></div>
-          <div class="evidence-body">
-            <p class="small" id="evidenceExplain"></p>
-            <div class="log" id="evidenceLog"></div>
-          </div>
-        </section>
-        <section class="panel simulation-card">
-          <h2 id="evidenceGameTitle">Evidence Collection Game</h2>
-          <p class="small" id="evidenceGameIntro">Find suspicious events and add them to the case. Evidence collected here improves report readiness.</p>
-          <div class="evidence-game-grid">
-            <div class="tool-chain" id="evidenceLogRows"></div>
-            <div class="report-preview">
-              <h3>Event Inspector</h3>
-              <div id="eventInspector" class="readiness-list"></div>
-              <h3>Collected Evidence</h3>
-              <div id="collectedEvidenceList" class="readiness-list"></div>
+          <section class="panel simulation-card">
+            <h2 id="evidenceGameTitle">Evidence Collection Game</h2>
+            <p class="small" id="evidenceGameIntro">Find suspicious events and add them to the case. Evidence collected here improves report readiness.</p>
+            <div class="view-tabs" data-view-tabs="evidence" aria-label="Evidence views">
+              <button data-view-tab="events">Log events</button>
+              <button data-view-tab="case">Case file</button>
+              <button data-view-tab="records">Raw records</button>
+              <button data-view-tab="timeline">Timeline</button>
             </div>
-          </div>
-        </section>
+            <div data-pane="evidence:events">
+              <div class="list-detail">
+                <div class="pick-list" id="evidenceLogRows"></div>
+                <div class="detail-pane" id="eventInspector" aria-live="polite"></div>
+              </div>
+            </div>
+            <div data-pane="evidence:case">
+              <div class="case-file" id="collectedEvidenceList"></div>
+            </div>
+            <div data-pane="evidence:records">
+              <div class="tabs" id="tabs"></div>
+              <p id="evidenceExplain"></p>
+              <div class="log" id="evidenceLog"></div>
+            </div>
+            <div data-pane="evidence:timeline">
+              <h3 id="evidenceTimelineTitle">Evidence Timeline</h3>
+              <ol class="entry-list" id="evidenceTimeline"></ol>
+            </div>
+          </section>
         </div>
 
         <div class="page-section" data-page-section="comms">
           <section class="panel simulation-card">
             <h2>Live Comms Simulation</h2>
             <p class="small">Handle realistic messages from leadership, legal, support, and engineering. Good answers improve communication quality.</p>
-            <div class="comms-grid" id="commsGrid"></div>
+            <div class="list-detail" id="commsGrid"></div>
           </section>
         </div>
 
@@ -397,33 +441,30 @@
           <section class="panel simulation-card">
             <h2 id="reportBuilderTitle">Incident Report Builder</h2>
             <p class="small" id="reportBuilderIntro">Generate the report directly from the current role, selected evidence, incident timeline, and decisions.</p>
-            <div class="report-builder-grid">
-              <div class="role-grid" id="evidencePicker"></div>
-              <div class="report-preview" id="reportPreview"></div>
+            <div class="readiness-meter" id="reportReadiness"></div>
+            <div class="view-tabs" data-view-tabs="report" aria-label="Report views">
+              <button data-view-tab="checklist">Checklist</button>
+              <button data-view-tab="include">What to include</button>
+              <button data-view-tab="draft">Draft</button>
+            </div>
+            <div data-pane="report:checklist">
+              <div class="readiness-list" id="reportChecklist"></div>
+            </div>
+            <div data-pane="report:include">
+              <p class="pane-lead">Tick the parts the report should cover.</p>
+              <div class="check-list" id="evidencePicker"></div>
+            </div>
+            <div data-pane="report:draft">
+              <div class="draft-sheet" id="reportPreview"></div>
+              <div id="generatedReport"></div>
             </div>
             <div class="actions">
               <button class="btn primary" id="generateReportBtn" type="button">Generate draft</button>
               <button class="btn" id="closeIncidentBtn" type="button" disabled>Close incident</button>
             </div>
-            <div id="generatedReport"></div>
           </section>
         </div>
       </main>
-
-      <aside class="right">
-        <div data-role-partial="socAnalyst:rightFeed"></div>
-        <div data-role-partial="incidentCommander:right"></div>
-
-        <div class="page-section" data-page-section="evidence">
-        <div class="panel feed">
-          <h2 id="evidenceTimelineTitle">Evidence Timeline</h2>
-          <div class="feed-list" id="evidenceTimeline"></div>
-        </div>
-        </div>
-
-        <div data-role-partial="socAnalyst:rightInvestigation"></div>
-        <div data-role-partial="socAnalyst:rightTranslation"></div>
-      </aside>
     </section>
 
     <section class="panel report" id="report"></section>
@@ -437,7 +478,7 @@
         <div class="help-body" id="helpModalBody"></div>
       </div>
     </div>
-    <div class="toast-stack" id="toastStack"></div>
+    <div class="toast-stack" id="toastStack" role="status" aria-live="polite"></div>
     <div class="context-menu" id="contextMenu">
       <button type="button" data-context-action="evidence">Add to evidence</button>
       <button type="button" data-context-action="ip">Investigate source IP</button>
@@ -455,7 +496,8 @@
   <script src="src/roles/appsec-engineer.js?v=dev"></script>
   <script src="src/roles/legal-compliance.js?v=dev"></script>
   <script src="src/content/sql-injection-story.js?v=dev"></script>
-  <!-- The simulator itself, then the interface helpers that sit around it -->
+  <!-- Page views first (the app opens panes through them), then the simulator and the helpers around it -->
+  <script src="src/ui/page-views.js?v=dev"></script>
   <script src="src/app.js?v=dev"></script>
   <script src="src/ui/nav-drawer.js?v=dev"></script>
   <script src="src/ui/layout.js?v=dev"></script>

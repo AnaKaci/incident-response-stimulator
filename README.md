@@ -70,7 +70,8 @@ index.html                     App shell: header, menu, page sections, script or
 404.html                       GitHub Pages fallback that keeps page addresses working
 firestore.rules                Firestore security rules (each user reads and writes only their own data)
 styles/
-  main.css                     All styles: theme tokens, layout, pages, student guide
+  main.css                     Theme tokens, base components, sign-in, student guide
+  console.css                  App layout after sign-in: menu rail, case bar, page tabs, tables
 src/
   app.js                       The simulator: state, pages, objectives and the student guide
   content/
@@ -86,8 +87,9 @@ src/
     firebase-config.js         Firebase project settings
     auth.js                    Sign-in and saved progress (Firebase Auth + Firestore)
   ui/
-    nav-drawer.js              Slide-out menu
-    layout.js                  Help pop-ups, "About this page", folding side panels
+    nav-drawer.js              Menu: side rail on wide screens, slide-out on small ones
+    page-views.js              Tabs and numbered steps inside a page
+    layout.js                  Help pop-ups and "About this page"
     lightning-background.js    Sign-in screen background
 data/
   scenarios/                   Scenario definitions (JSON)

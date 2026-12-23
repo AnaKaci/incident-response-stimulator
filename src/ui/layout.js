@@ -1,6 +1,5 @@
-// Student-friendly layout helpers: the exercise "More" menu, the how-to-play note,
-// and side panels that fold down to their title. None of these change what the
-// simulator does; they only show or hide existing content.
+// Layout helpers around the simulator: the header link, the exercise "More" menu,
+// the help pop-ups and "About this page". None of these change what the simulator does.
 (function setupFocusLayout() {
   const STORE_KEY = "incident-response-simulator-layout";
   let prefs = {};
@@ -8,6 +7,16 @@
   const savePrefs = () => {
     try { window.localStorage.setItem(STORE_KEY, JSON.stringify(prefs)); } catch (error) { /* layout still works */ }
   };
+
+  // Skip link: moves focus past the menu without adding a # to the address.
+  const skipLink = document.getElementById("skipLink");
+  const mainContent = document.getElementById("mainContent");
+  if (skipLink && mainContent) {
+    skipLink.addEventListener("click", event => {
+      event.preventDefault();
+      mainContent.focus();
+    });
+  }
 
   // The header title goes to the Dashboard (or Scenarios while no exercise is running).
   const homeLink = document.getElementById("homeLink");
@@ -71,15 +80,15 @@
     </section>
     <section class="help-section">
       <h3>Finding your way</h3>
-      <p>The menu (&#9776;) lists every page your role can use, and tags the page for your next step with <b>Next</b>. Pages unlock once a scenario is running. On the Dashboard, the panels on the right open with <b>Show</b>. Pages with a description have an <b>About this page</b> button.</p>
+      <p>The menu lists every page your role can use, and tags the page for your next step with <b>Next</b>. Pages unlock once a scenario is running. Busy pages are split into tabs, so you only see one part at a time. <b>About this page</b> explains what a page is for.</p>
     </section>
     <section class="help-section">
       <h3>Saving</h3>
-      <p>Your progress saves itself every few seconds, and to your account about once a minute. <b>Save exercise</b> saves right away. Refresh the page or sign in on another device and you'll pick up where you left off.</p>
+      <p>Your progress saves itself every few seconds, and to your account about once a minute. <b>Save exercise</b>, under <b>More</b>, saves right away. Refresh the page or sign in on another device and you'll pick up where you left off.</p>
     </section>
     <section class="help-section">
       <h3>Controls</h3>
-      <p><b>Pause simulation</b> stops the clock. <b>More</b> has Restart, Resume saved and the speed setting. <b>Switch role</b> lets you play the same incident from another seat.</p>
+      <p><b>Pause simulation</b> stops the clock. <b>More</b> has Save, Resume saved, Restart and the speed setting. <b>Switch role</b> lets you play the same incident from another seat.</p>
     </section>
     <section class="help-section">
       <h3>The four roles</h3>
@@ -156,67 +165,4 @@
     block.appendChild(heading);
     block.appendChild(desc);
   });
-
-  // Folding panels.
-  const titleOf = el => {
-    const heading = el.firstElementChild;
-    return heading ? heading.textContent.trim().replace(/\s+/g, " ").slice(0, 60) : "";
-  };
-  const keyOf = el => el.dataset.foldKey;
-
-  function makeFoldable(el, key, openByDefault) {
-    if (el.dataset.foldKey) return;
-    el.dataset.foldKey = key;
-    el.classList.add("foldable");
-    const toggle = document.createElement("button");
-    toggle.type = "button";
-    toggle.className = "fold-toggle";
-    el.appendChild(toggle);
-    const apply = open => {
-      el.classList.toggle("is-folded", !open);
-      toggle.setAttribute("aria-expanded", String(open));
-      toggle.textContent = open ? "Hide" : "Show";
-      toggle.setAttribute("aria-label", `${open ? "Hide" : "Show"} ${titleOf(el) || "section"}`);
-    };
-    const stored = prefs.folds && Object.prototype.hasOwnProperty.call(prefs.folds, key) ? prefs.folds[key] : openByDefault;
-    apply(stored);
-    const flip = () => {
-      const open = el.classList.contains("is-folded");
-      apply(open);
-      prefs.folds = prefs.folds || {};
-      prefs.folds[keyOf(el)] = open;
-      savePrefs();
-    };
-    toggle.addEventListener("click", flip);
-    const heading = el.firstElementChild;
-    if (heading && heading !== toggle) {
-      heading.classList.add("fold-heading");
-      heading.addEventListener("click", flip);
-    }
-  }
-
-  // Side panels on the dashboard: everything in the left and right columns
-  // except the evidence timeline, which belongs to the Evidence page.
-  const sidePanels = [...document.querySelectorAll(".dashboard .left .panel, .dashboard .right .panel")]
-    .filter(panel => !panel.closest('[data-page-section="evidence"]'));
-  sidePanels.forEach((panel, index) => {
-    const key = panel.querySelector("[id]") ? `side:${panel.querySelector("[id]").id}` : `side:${index}`;
-    const isMetrics = Boolean(panel.querySelector(".metrics"));
-    makeFoldable(panel, key, isMetrics);
-  });
-
-  // Commander's secondary blocks: keep the priority and stakeholders open.
-  const commander = document.getElementById("commanderWarRoom");
-  if (commander) {
-    [
-      ["decisionTradeoffs", "cmd:consequences"],
-      ["commanderAttackSummary", "cmd:summary"],
-      ["commanderTimeline", "cmd:timeline"],
-      ["commanderDecisionLog", "cmd:log"]
-    ].forEach(([id, key]) => {
-      const content = document.getElementById(id);
-      const block = content ? content.parentElement : null;
-      if (block && block.firstElementChild && /^H[23]$/.test(block.firstElementChild.tagName)) makeFoldable(block, key, false);
-    });
-  }
 })();

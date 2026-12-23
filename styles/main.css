@@ -6903,7 +6903,7 @@
       font-size: 12px;
     }
 
-    body.is-logged-in .dashboard :is(.card.metric > .small, .metric > span.small, dt, .feed-item .time, .incident-clock) {
+    body.is-logged-in .dashboard :is(.card.metric > .small, .metric > span.small) {
       font-size: 12px;
     }
 

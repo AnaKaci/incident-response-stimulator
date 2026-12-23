@@ -1,54 +1,42 @@
 (function registerIncidentCommanderPartials() {
   window.SimulatorRolePartials = window.SimulatorRolePartials || {};
   window.SimulatorRolePartials.incidentCommander = {
-    leftMetrics: `
-        <div class="panel card commander-only">
-          <h2>Command Metrics</h2>
-          <div class="metrics" id="commandMetrics"></div>
+    // Dashboard: the one decision the commander owns, each option with its trade-off beside it.
+    decision: `
+        <section class="panel commander-only" id="commanderWarRoom">
+          <h2 id="commanderDecisionTitle">Decide containment</h2>
+          <p id="commanderSituation"></p>
+          <div class="option-list" id="commanderDecisionActions"></div>
+        </section>`,
+    situation: `<div class="commander-only" id="commandMetrics"></div>`,
+    people: `
+        <div data-pane="room:people">
+          <div class="split">
+            <div>
+              <h3>Where each team is</h3>
+              <dl class="kv" id="stakeholderStatus"></dl>
+            </div>
+            <div>
+              <h3>Latest briefings</h3>
+              <dl class="kv is-prose" id="commanderBriefings"></dl>
+            </div>
+          </div>
         </div>`,
-    warroom: `
-        <section class="panel commander-panel commander-only" id="commanderWarRoom">
-          <div class="command-bar" id="commanderCommandBar"></div>
-          <div class="command-grid">
-            <div class="command-card">
-              <h2>COMMANDER PRIORITY - Decide containment strategy</h2>
-              <p class="small" id="commanderSituation"></p>
-              <div class="decision-options" id="commanderDecisionActions"></div>
-            </div>
-            <div class="command-card">
-              <h3>Stakeholders</h3>
-              <div class="stakeholder-grid" id="stakeholderStatus"></div>
-            </div>
+    impact: `
+        <div class="split commander-only">
+          <div>
+            <h3>Business impact</h3>
+            <dl class="kv" id="commanderBusinessImpact"></dl>
           </div>
           <div>
-            <h3>Decision consequences</h3>
-            <div class="tradeoff-grid" id="decisionTradeoffs"></div>
+            <h3>Attack summary</h3>
+            <dl class="kv is-prose" id="commanderAttackSummary"></dl>
           </div>
-          <div class="command-card">
-            <h3>High-Level Attack Summary</h3>
-            <div class="tradeoff-grid" id="commanderAttackSummary"></div>
-          </div>
-          <div class="command-grid">
-            <div class="command-card">
-              <h3>Incident timeline</h3>
-              <div class="recent-actions" id="commanderTimeline"></div>
-            </div>
-            <div class="command-card">
-              <h3>Decision log</h3>
-              <div class="decision-log" id="commanderDecisionLog"></div>
-            </div>
-          </div>
-        </section>`,
-    right: `
-        <div class="page-section active commander-only" data-page-section="warroom">
-        <div class="panel card">
-          <h2>Commander Briefings</h2>
-          <div class="recent-actions" id="commanderBriefings"></div>
-        </div>
-        <div class="panel card">
-          <h2>Business Impact</h2>
-          <div class="status-light-row" id="commanderBusinessImpact"></div>
-        </div>
+        </div>`,
+    log: `
+        <div class="commander-only">
+          <h3>Decision log</h3>
+          <div class="entry-list" id="commanderDecisionLog"></div>
         </div>`
   };
 })();
