@@ -1,8 +1,7 @@
-/* Workspace layout: the menu rail, the case bar, and the parts pages are built from.
+/* Workspace layout: the menu, the case bar, and the parts pages are built from.
    Loaded after main.css and built on its colour tokens and fonts. */
 
 :root {
-  --rail-w: 236px;
   --rule: rgba(255, 255, 255, .08);
   --quiet: rgba(235, 235, 235, .62);
   --mint: #6EE7B7;
@@ -36,48 +35,13 @@ body.is-logged-in .center {
 body.is-logged-in .page-section.active { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 body.is-logged-in .dashboard .panel:not(.map-panel) { min-width: 0; }
 
-/* Wide screens: the menu stays open beside the page */
-@media (min-width: 1100px) {
-  body.is-logged-in .app {
-    grid-template-columns: var(--rail-w) minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      "header header"
-      "nav command"
-      "nav dashboard"
-      "nav report";
-    column-gap: 24px;
-    row-gap: 20px;
-  }
-
-  body.is-logged-in .nav-toggle,
-  body.is-logged-in .nav-head,
-  body.nav-open .nav-backdrop { display: none; }
-
-  body.is-logged-in .app-nav {
-    grid-area: nav;
-    position: sticky;
-    top: var(--header-h);
-    z-index: 30;
-    align-self: start;
-    width: auto;
-    height: calc(100vh - var(--header-h));
-    margin: -20px 0 0 -16px;
-    padding: 20px 14px;
-    background: rgba(5, 5, 5, .55);
-    box-shadow: none;
-    transform: none;
-    visibility: visible;
-    transition: none;
-  }
-}
-
+/* The menu slides in from the left and stays off screen until it is opened (see nav-drawer.js) */
 body.is-logged-in .nav-group { gap: 2px; }
 
 body.is-logged-in .app-nav .nav-btn:not(.is-hidden-for-role) { display: flex; align-items: center; }
 
 body.is-logged-in .app-nav .nav-btn {
-  min-height: 36px;
+  min-height: 40px;
   padding: 7px 10px;
   border-color: transparent;
   border-radius: 8px;
@@ -705,7 +669,7 @@ body.is-logged-in .dashboard .soc-terminal { padding: 0; border: 0; background: 
   body.is-logged-in .phase-link { padding-block: 8px; }
 }
 
-/* Skip link: the menu is always on screen, so keyboard users need a way past it */
+/* Skip link: lets keyboard users jump past the header and incident bar */
 .skip-link { display: none; }
 body.is-logged-in .skip-link {
   position: fixed;

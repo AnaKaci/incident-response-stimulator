@@ -80,7 +80,7 @@
     </section>
     <section class="help-section">
       <h3>Finding your way</h3>
-      <p>The menu lists every page your role can use, and tags the page for your next step with <b>Next</b>. Pages unlock once a scenario is running. Busy pages are split into tabs, so you only see one part at a time. <b>About this page</b> explains what a page is for.</p>
+      <p>The menu button at the top left opens the list of pages your role can use. The page for your next step is tagged <b>Next</b>. Pages unlock once a scenario is running. Busy pages are split into tabs, so you only see one part at a time. <b>About this page</b> explains what a page is for.</p>
     </section>
     <section class="help-section">
       <h3>Saving</h3>
