@@ -4518,138 +4518,155 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       ];
     }
 
+    // The final report: result and key figures on top, then one tab per question a reader has.
     function showReport() {
       const [title, text] = grade();
-      const decisions = state.history.length ? state.history : [{ choice: "No decisions made", outcome: "The simulation was closed before the incident was handled." }];
+      const decisions = state.history.filter(Boolean);
       const journey = incidentJourneyItems();
-      const journeyComplete = Math.round(journey.filter(item => item[1]).length / journey.length * 100);
+      const journeyDone = journey.filter(item => item[1]).length;
       const competencies = [
         ["Detection", clamp(95 - state.attackerProgress * .25, 0, 100)],
         ["Investigation", clamp(state.evidence + Object.keys(state.collectedEvidence).length * 6, 0, 100)],
-        ["Evidence Preservation", clamp(state.evidence + (state.terminalLines.some(line => line.includes("snapshot")) ? 15 : 0), 0, 100)],
+        ["Evidence preservation", clamp(state.evidence + (state.terminalLines.some(line => line.includes("snapshot")) ? 15 : 0), 0, 100)],
         ["Containment", clamp(100 - state.risk, 0, 100)],
         ["Communication", clamp(Object.keys(state.answeredMessages).length * 22 + (state.approvals.length ? 10 : 0), 0, 100)],
         ["Recovery", clamp(state.patchDeployed ? 88 : state.patchTested ? 65 : 35, 0, 100)],
         ["Reporting", clamp(Object.keys(state.selectedEvidence).length * 12 + state.evidence * .45, 0, 100)]
       ];
-      const finalScore = Math.round(competencies.reduce((sum, item) => sum + item[1], 0) / competencies.length * 10);
-      const socScore = Math.round(finalScore / 10);
-      const exposed = state.recordsExposed === null ? 0 : state.recordsExposed;
-      const didWell = competencies.filter(item => item[1] >= 75).map(item => item[0]);
-      const missed = competencies.filter(item => item[1] < 60).map(item => item[0]);
-      const attackerStory = state.actionTimeline.filter(item => item.actor === "Telemetry").map(item => `${item.time}: ${item.action}`);
-      const riskRaised = decisions.filter(item => item.tone === "bad" || item.tone === "warn").map(item => item.choice);
-      const riskReduced = decisions.filter(item => item.tone === "good").map(item => item.choice);
+      const score = Math.round(competencies.reduce((sum, item) => sum + item[1], 0) / competencies.length);
+      const falsePositives = state.inboxStatuses.travel === "DISMISSED" || state.inboxStatuses.powershell === "DISMISSED" ? 85 : 68;
+      const clock = state.incidentClock;
+      const detectedAt = clock.detectedAt ?? state.detectedTime;
+      const containedAt = clock.containedAt ?? state.containmentTime;
+      const records = state.recordsExposed;
       const missedEvidence = evidenceGameRows.filter(row => row.suspicious && !state.collectedEvidence[row.id]).map(row => `${row.id} ${row.source}`);
-      const detectedAt = state.incidentClock.detectedAt ?? state.detectedTime;
-      const mttd = duration(detectedAt);
-      const mtta = durationBetween(detectedAt, state.incidentClock.acknowledgedAt);
-      const mttc = durationBetween(detectedAt, state.incidentClock.containedAt ?? state.containmentTime);
-      const mttr = durationBetween(detectedAt, state.incidentClock.recoveredAt);
-      const downtimeSeconds = Math.max(0, Math.round((100 - state.serviceHealth) * 14));
-      const finalStatus = journeyComplete === 100 ? "CLOSED" : state.risk <= 35 || state.patchDeployed ? "RESOLVED - PENDING WORKSTREAMS" : title.toUpperCase();
+      const attackerStory = state.actionTimeline.filter(item => item.actor === "Telemetry");
+      const status = journeyDone === journey.length ? "Closed" : title !== "Major incident" && (state.risk <= 35 || state.patchDeployed) ? "Resolved, follow-up work still open" : title;
+      const kv = rows => `<dl class="kv is-prose">${rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>`;
+      const steps = items => `<ol class="report-steps">${items.map(item => `<li>${item}</li>`).join("")}</ol>`;
+      const bar = ([label, value]) => {
+        const [tone, word] = value >= 75 ? ["good", "Strong"] : value >= 60 ? ["fair", "Fair"] : ["weak", "Needs work"];
+        return `<li class="score-row is-${tone}"><span class="score-name">${label}</span><span class="score-bar" aria-hidden="true"><span style="width:${Math.round(value)}%"></span></span><b>${Math.round(value)}</b><span class="score-word">${word}</span></li>`;
+      };
+      // One clock row: when it happened and, if detection was recorded, how long that was after it.
+      const known = value => value !== null && value !== undefined;
+      const moment = (label, at) => {
+        const note = !known(at) || !known(detectedAt) ? "" : label === "Detected" ? `${duration(at)} after the exercise started` : `${durationBetween(detectedAt, at)} after detection`;
+        return `<li><div class="line-text"><b>${label}</b>${note ? `<span>${note}</span>` : ""}</div><span class="report-when ${known(at) ? "" : "is-empty"}">${known(at) ? incidentTime(at) : "Not recorded"}</span></li>`;
+      };
+      const effect = { good: ["is-good", "Reduced risk"], warn: ["is-fair", "Added some risk"], bad: ["is-weak", "Increased risk"] };
+
       els.report.className = "panel report show";
       els.report.innerHTML = `
-        <h2>INC-2026-0812 — ${finalStatus}</h2>
-        <p class="small">${text} The flag was not the finish line; it became the first signal of a real incident workflow.</p>
-        <div class="report-grid">
-          <div class="card metric"><span class="small">SOC Analyst Score</span><strong>${socScore}/100</strong></div>
-          <div class="card metric"><span class="small">Final risk</span><strong>${state.risk}%</strong></div>
-          <div class="card metric"><span class="small">Evidence quality</span><strong>${state.evidence}%</strong></div>
-          <div class="card metric"><span class="small">Cross-role completion</span><strong>${journeyComplete}%</strong></div>
-          <div class="card metric"><span class="small">Records accessed</span><strong>${exposed ? exposed.toLocaleString() : "Unknown"}</strong></div>
-          <div class="card metric"><span class="small">MTTD</span><strong>${mttd}</strong></div>
-          <div class="card metric"><span class="small">MTTA</span><strong>${mtta}</strong></div>
-          <div class="card metric"><span class="small">MTTC</span><strong>${mttc}</strong></div>
-          <div class="card metric"><span class="small">MTTR</span><strong>${mttr}</strong></div>
-          <div class="card metric"><span class="small">Service downtime</span><strong>${duration(downtimeSeconds)}</strong></div>
-        </div>
-        <div class="card lessons">
-          <h3>Incident Scorecard</h3>
-          <div class="report-grid">
-            <div class="card metric"><span class="small">Detection</span><strong>${Math.round(competencies[0][1])}/100</strong></div>
-            <div class="card metric"><span class="small">Investigation</span><strong>${Math.round(competencies[1][1])}/100</strong></div>
-            <div class="card metric"><span class="small">Evidence handling</span><strong>${Math.round(competencies[2][1])}/100</strong></div>
-            <div class="card metric"><span class="small">Containment</span><strong>${Math.round(competencies[3][1])}/100</strong></div>
-            <div class="card metric"><span class="small">False-positive handling</span><strong>${state.inboxStatuses.travel === "DISMISSED" || state.inboxStatuses.powershell === "DISMISSED" ? "85" : "68"}/100</strong></div>
-            <div class="card metric"><span class="small">Without intervention</span><strong>18,420 records / €92k</strong></div>
+        <header class="report-top">
+          <div class="report-title">
+            <p class="report-id">INC-2026-0812</p>
+            <h2 id="reportHeading" tabindex="-1">${status}</h2>
+            <p>${text}</p>
           </div>
-          <div class="readiness-list">${competencies.map(item => `<div class="ready-row ${item[1] >= 75 ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span>${item[0]} ${Math.round(item[1])}</span></div>`).join("")}</div>
+          <p class="report-score"><strong>${score}</strong><span>out of 100<br>${state.role} score</span></p>
+        </header>
+        <dl class="signal-row report-facts">
+          <div><dt>Final risk</dt><dd>${state.risk}%</dd></div>
+          <div><dt>Evidence quality</dt><dd>${state.evidence}%</dd></div>
+          <div><dt>Records accessed</dt><dd>${records ? records.toLocaleString() : "Not confirmed"}</dd></div>
+          <div><dt>Team steps finished</dt><dd>${journeyDone} of ${journey.length}</dd></div>
+        </dl>
+        <div class="view-tabs" data-view-tabs="final" aria-label="Final report sections">
+          <button data-view-tab="score">Score</button>
+          <button data-view-tab="decisions">Your decisions</button>
+          <button data-view-tab="timeline">Timeline</button>
+          <button data-view-tab="record">Incident record</button>
+          <button data-view-tab="real">CTF vs real world</button>
+          <button data-view-tab="next">What's next</button>
         </div>
-        <div class="card lessons">
-          <h3>CTF vs Real World</h3>
-          <p><strong>CTF:</strong> Find SQLi → exploit → get flag → challenge complete.</p>
-          <p><strong>REAL WORLD:</strong> Alert → validate → scope → preserve evidence → contain → recover → report.</p>
-          <p><strong>Transition:</strong> flag{union_select_customer_dump} → INC-2026-0812 → SOC investigation → Commander decision → AppSec remediation → Legal assessment → incident closure.</p>
+        <div data-pane="final:score">
+          <ul class="score-list">${[...competencies, ["False-positive handling", falsePositives]].map(bar).join("")}</ul>
+          ${kv([["Evidence you missed", missedEvidence.length ? missedEvidence.join(", ") : "None. You collected all the critical evidence."]])}
         </div>
-        <div class="card lessons">
-          <h3>Incident Closure Summary</h3>
-          <p><strong>Company:</strong> Northstar Digital Services<br>
-          <strong>System:</strong> customer-portal-prod<br>
-          <strong>Severity:</strong> HIGH<br>
-          <strong>Initial detection:</strong> WAF alert for SQL injection against GET /customers?id=<br>
-          <strong>Root cause:</strong> Unsanitized user-controlled input concatenated into a database query.<br>
-          <strong>Impact:</strong> Unauthorized access to ${exposed ? exposed.toLocaleString() : "247"} customer records confirmed.<br>
-          <strong>Data involved:</strong> names, email addresses, password hashes.<br>
-          <strong>External exfiltration:</strong> Not established.<br>
-          <strong>Containment:</strong> Vulnerable functionality restricted and malicious traffic blocked.<br>
-          <strong>Remediation:</strong> Parameterized database query implemented through PATCH-204.<br>
-          <strong>Security validation:</strong> ${state.patchTested ? "3/3 tests passed; exploit no longer reproducible." : "Pending AppSec validation."}<br>
-          <strong>Legal assessment:</strong> ${state.legalDecisionRecorded ? "Completed." : "Pending."}<br>
-          <strong>Residual risk:</strong> ${state.patchDeployed && state.legalDecisionRecorded ? "VERY LOW" : state.patchTested ? "LOW" : "MEDIUM"}</p>
+        <div data-pane="final:decisions">
+          ${decisions.length ? `<ol class="line-list report-decisions">${decisions.map(item => {
+            const [tone, word] = effect[item.tone] || ["", ""];
+            return `<li><div class="line-text"><b>${item.choice}</b><span>${item.outcome}</span></div>${word ? `<span class="report-effect ${tone}">${word}</span>` : ""}</li>`;
+          }).join("")}</ol>` : `<p>You made no phase decisions in this run. They are on the WAF Alert page.</p>`}
+          ${kv([["If nobody had acted", "18,420 records exposed and €92k in losses"]])}
         </div>
-        <div class="card lessons">
-          <h3>Incident Clock</h3>
-          <div class="readiness-list">
-            <div class="ready-row ${state.incidentClock.detectedAt !== null ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span class="row-label">Detected at</span>${rowValue(`${state.incidentClock.detectedAt === null ? "Not recorded" : incidentTime(state.incidentClock.detectedAt)}`)}</div>
-            <div class="ready-row ${state.incidentClock.acknowledgedAt !== null ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span class="row-label">Acknowledged at</span>${rowValue(`${state.incidentClock.acknowledgedAt === null ? "Not recorded" : incidentTime(state.incidentClock.acknowledgedAt)}`)}</div>
-            <div class="ready-row ${state.incidentClock.escalatedAt !== null ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span class="row-label">Escalated at</span>${rowValue(`${state.incidentClock.escalatedAt === null ? "Not recorded" : incidentTime(state.incidentClock.escalatedAt)}`)}</div>
-            <div class="ready-row ${state.incidentClock.containedAt !== null ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span class="row-label">Contained at</span>${rowValue(`${state.incidentClock.containedAt === null ? "Not recorded" : incidentTime(state.incidentClock.containedAt)}`)}</div>
-            <div class="ready-row ${state.incidentClock.recoveredAt !== null ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span class="row-label">Recovered at</span>${rowValue(`${state.incidentClock.recoveredAt === null ? "Not recorded" : incidentTime(state.incidentClock.recoveredAt)}`)}</div>
-            <div class="ready-row ${state.incidentClock.closedAt !== null ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span class="row-label">Closed at</span>${rowValue(`${state.incidentClock.closedAt === null ? "Not recorded" : incidentTime(state.incidentClock.closedAt)}`)}</div>
+        <div data-pane="final:timeline">
+          <div class="split">
+            <div>
+              <h3>Response times</h3>
+              <ul class="line-list">
+                ${moment("Detected", detectedAt)}
+                ${moment("Acknowledged", clock.acknowledgedAt)}
+                ${moment("Escalated", clock.escalatedAt)}
+                ${moment("Contained", containedAt)}
+                ${moment("Recovered", clock.recoveredAt)}
+                ${moment("Closed", clock.closedAt)}
+              </ul>
+              ${kv([["Service downtime", duration(Math.max(0, Math.round((100 - state.serviceHealth) * 14)))]])}
+            </div>
+            <div>
+              <h3>What the attacker did</h3>
+              ${attackerStory.length ? `<div class="entry-list">${attackerStory.map(item => entryRow(item.time, item.action)).join("")}</div>` : `<p>The attacker made no recorded progress during this run.</p>`}
+            </div>
           </div>
         </div>
-        <div class="card lessons">
-          <h3>Post-Incident Review</h3>
-          <p><strong>Root cause:</strong> Dynamic SQL construction in customer lookup.</p>
-          <p><strong>Control gaps:</strong> Missing parameterized query enforcement, insufficient SQLi regression coverage, and delayed evidence-to-commander handoff.</p>
-          <p><strong>Follow-up owners:</strong> AppSec owns secure query pattern checks; SOC owns SQLi escalation runbook; Commander owns decision log review; Legal owns notification rationale archive.</p>
-          <p><strong>Remediation deadlines:</strong> regression rule in 7 days, secure coding check in 14 days, tabletop replay in 30 days.</p>
+        <div data-pane="final:record">
+          <div class="split">
+            <div>
+              <h3>What happened</h3>
+              ${kv([
+                ["Company", "Northstar Digital Services"],
+                ["System", "customer-portal-prod"],
+                ["Severity", "High"],
+                ["First alert", "WAF alert for SQL injection on GET /customers?id="],
+                ["Root cause", "User input was joined straight into a database query"],
+                ["Records", records ? `${records.toLocaleString()} customer records accessed` : "Access not confirmed in this run"],
+                ["Data at risk", "Names, email addresses and password hashes"],
+                ["Sent outside", "Not established"]
+              ])}
+            </div>
+            <div>
+              <h3>Where it stands</h3>
+              ${kv([
+                ["Containment", known(containedAt) ? `Contained at ${incidentTime(containedAt)}` : "Not recorded"],
+                ["Fix", state.patchDeployed ? "PATCH-204 deployed: parameterized query" : state.patchTested ? "PATCH-204 tested, not deployed yet" : "PATCH-204 not tested yet"],
+                ["Security tests", state.patchTested ? "3 of 3 passed; the exploit no longer works" : "Waiting for AppSec"],
+                ["Legal assessment", state.legalDecisionRecorded ? "Completed" : "Pending"],
+                ["Remaining risk", state.patchDeployed && state.legalDecisionRecorded ? "Very low" : state.patchTested ? "Low" : "Medium"]
+              ])}
+            </div>
+          </div>
         </div>
-        <div class="card lessons">
-          <h3>End-to-End Incident Journey</h3>
-          <p><strong>Cross-role completion:</strong> ${journeyComplete}%</p>
-          <div class="readiness-list">${journey.map(item => `<div class="ready-row ${item[1] ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span class="row-label">${item[0]}</span>${rowValue(`${item[2]}`)}</div>`).join("")}</div>
+        <div data-pane="final:real">
+          <div class="split">
+            <div><h3>In the CTF</h3>${steps(["Find the SQL injection", "Exploit it", "Get the flag"])}</div>
+            <div><h3>In a real company</h3>${steps(["Validate the alert", "Find the scope", "Preserve evidence", "Contain", "Recover", "Report"])}</div>
+          </div>
+          <h3>Team progress, from flag to closure</h3>
+          <ul class="report-journey">${journey.map(([label, done, note]) => `<li class="${done ? "is-done" : ""}"><span class="journey-mark" aria-hidden="true"></span><div class="line-text"><b>${label}</b><span>${note}</span></div><span class="report-when ${done ? "" : "is-empty"}">${done ? "Done" : "Open"}</span></li>`).join("")}</ul>
         </div>
-        <div class="card lessons">
-          <h3>What you did well</h3>
-          <p><strong>What you did well:</strong> ${didWell.length ? didWell.join(", ") : "The incident needs stronger response actions before closure."}</p>
-        </div>
-        <div class="card lessons">
-          <h3>What increased the impact</h3>
-          <p>${riskRaised.length ? riskRaised.join("; ") : "No major risk-increasing decisions recorded."}</p>
-          <p><strong>Missed evidence:</strong> ${missedEvidence.length ? missedEvidence.join(", ") : "No critical evidence missed."}</p>
-          <p><strong>Weak areas:</strong> ${missed.length ? missed.join(", ") : "No major weak competency in this run."}</p>
-        </div>
-        <div class="card lessons">
-          <h3>Recommended Response</h3>
-          <p>Assign the WAF alert, pivot on 198.51.100.24, preserve HTTP/WAF/DB evidence, confirm affected tables, request containment with evidence attached, test the parameterized query patch, then close with a timeline and scope-backed report.</p>
-          <p><strong>Decisions that reduced risk:</strong> ${riskReduced.length ? riskReduced.join("; ") : "No strong risk-reducing decisions recorded."}</p>
-          <p><strong>Attacker progression:</strong> ${attackerStory.length ? attackerStory.join(" | ") : "Attacker progression stayed limited during the simulation."}</p>
-        </div>
-        <div class="card lessons">
-          <h3>Your decisions</h3>
-          ${decisions.map((item, index) => `<p><strong>${index + 1}. ${item.choice}</strong><br>${item.outcome}</p>`).join("")}
-        </div>
-        <div class="card lessons">
-          <h3>Recommended improvements</h3>
-          <p>1. Use parameterized queries and automated SQLi checks.</p>
-          <p>2. Once someone is exploiting a bug, handle it as an incident.</p>
-          <p>3. Preserve evidence before changes that alter logs or system state.</p>
-          <p>4. Build a runbook connecting CTF findings to SOC, legal, engineering, and business owners.</p>
+        <div data-pane="final:next">
+          <div class="split">
+            <div>
+              <h3>Follow-up for each team</h3>
+              ${kv([
+                ["AppSec", "Add a SQL injection regression rule within 7 days and a secure coding check within 14"],
+                ["SOC", "Update the SQL injection escalation runbook"],
+                ["Commander", "Review the decision log and replay the exercise within 30 days"],
+                ["Legal", "Archive the reasons for the notification decision"]
+              ])}
+            </div>
+            <div>
+              <h3>A stronger run next time</h3>
+              ${steps(["Assign the WAF alert and search for 198.51.100.24", "Save the HTTP, WAF and database evidence before changing anything", "Confirm which tables were read", "Request containment with the evidence attached", "Test the parameterized query patch", "Close with a timeline and a confirmed scope"])}
+            </div>
+          </div>
         </div>
       `;
-      els.report.scrollIntoView({ behavior: "smooth", block: "start" });
+      window.PageViews.init(els.report);
+      $("reportHeading").focus({ preventScroll: true });
+      els.report.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
     }
 
     function restart() {
