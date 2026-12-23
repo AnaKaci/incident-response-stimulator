@@ -298,40 +298,39 @@
         </div>
 
         <div class="page-section" data-page-section="ai">
-          <section class="panel showcase-panel">
-            <h2 id="aiPanelTitle">AI Incident Copilot</h2>
-            <p class="small">Simulated AI analysis that explains what matters now, what to ask next, and which response actions reduce risk.</p>
-            <div class="view-tabs" data-view-tabs="ai" aria-label="Copilot views">
-              <button data-view-tab="ask">Ask</button>
-              <button data-view-tab="actions">Suggested actions</button>
-              <button data-view-tab="signals">Signals</button>
+        <section class="panel showcase-panel">
+          <div class="ai-header">
+            <div>
+              <h2 id="aiPanelTitle">AI Incident Copilot</h2>
+              <p class="small">Simulated AI analysis that explains what matters now, what to ask next, and which response actions reduce risk.</p>
             </div>
-            <div data-pane="ai:ask">
+            <span class="ai-status">ANALYZING LIVE SIGNALS</span>
+          </div>
+          <div class="pulse-ticker" aria-hidden="true">
+            <div class="ticker-track" id="tickerTrack"></div>
+          </div>
+          <div class="ai-grid">
+            <div class="radar-wrap">
+              <canvas id="riskRadar" aria-label="AI risk radar showing exploit, data, evidence, business, and recovery dimensions"></canvas>
+            </div>
+            <div class="ai-chat">
+              <div class="ai-answer" id="aiAnswer"></div>
               <div class="prompt-row" id="promptRow">
                 <button class="prompt-btn" type="button" data-prompt="why">Why?</button>
                 <button class="prompt-btn" type="button" data-prompt="missing">What evidence is missing?</button>
                 <button class="prompt-btn" type="button" data-prompt="challenge">Challenge hypothesis</button>
               </div>
-              <div class="ai-answer" id="aiAnswer"></div>
             </div>
-            <div data-pane="ai:actions">
-              <p class="pane-lead">The copilot suggests; you review the trade-off and decide.</p>
-              <ul class="line-list" id="recommendations"></ul>
+          </div>
+          <div class="ai-live-grid">
+            <div class="ai-stream" id="aiStream"></div>
+            <div class="confidence-panel">
+              <h3>AI Confidence Signals</h3>
+              <div id="confidenceRows"></div>
             </div>
-            <div data-pane="ai:signals">
-              <div class="split">
-                <div class="radar-wrap">
-                  <canvas id="riskRadar" aria-label="AI risk radar showing exploit, data, evidence, business, and recovery dimensions"></canvas>
-                </div>
-                <div>
-                  <h3>Confidence</h3>
-                  <div id="confidenceRows"></div>
-                  <h3>Latest from the copilot</h3>
-                  <div class="entry-list" id="aiStream"></div>
-                </div>
-              </div>
-            </div>
-          </section>
+          </div>
+          <div class="recommendations" id="recommendations"></div>
+        </section>
         </div>
 
         <div class="page-section" data-page-section="killlab">

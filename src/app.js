@@ -195,6 +195,7 @@
       promptRow: $("promptRow"),
       recommendations: $("recommendations"),
       aiStream: $("aiStream"),
+      tickerTrack: $("tickerTrack"),
       confidenceRows: $("confidenceRows"),
       evidenceTimeline: $("evidenceTimeline"),
       evidenceTimelineTitle: $("evidenceTimelineTitle"),
@@ -3200,7 +3201,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
 
     function renderAI(type = "next") {
       typeAi(aiResponse(type));
-      // Each suggestion: id, button label, what it does.
+      // Each suggestion: id, card title, what it does.
       const recs = state.role === "Incident Commander" ? [
         ["targeted", "Review decision", "Approve targeted containment with limited customer disruption."],
         ["more", "Review decision", "Request one more DB/egress evidence update before authorization."],
@@ -3215,7 +3216,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         ["legal-challenge", "Challenge legal conclusion", "Stress-test wording and assumptions."]
       ] : state.evidence < 25 ? [
         ["evidence", "Review action", "Preserve HTTP/WAF/DB evidence before destructive changes."],
-        ["contain", "Review action", "Low confidence: do not block broadly yet; validate HTTP response and DB activity first."],
+        ["contain", "Low-confidence suggestion", "Do not block broadly yet; validate HTTP response and DB activity first."],
         ["hardening", "Review action", "Prepare patch hypothesis, but avoid declaring root cause without code inspection."]
       ] : [
         ["contain", "Review action", "Block SQLI_GENERIC_17 after validating evidence and operational impact."],
@@ -3224,28 +3225,27 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       ];
       els.recommendations.innerHTML = recs.map(([id, label, text]) => {
         const applied = Boolean(state.appliedRecs[id]);
-        return `<li class="${applied ? "is-done" : ""}"><div class="line-text"><b>${text}</b></div><button class="btn" type="button" data-rec="${id}" ${applied ? "disabled" : ""}>${applied ? "Executed" : label}</button></li>`;
+        return `<div class="rec-card ${applied ? "applied" : ""}">
+          <strong>${label}</strong>
+          <p>${text}</p>
+          <button type="button" data-rec="${id}" ${applied ? "disabled" : ""}>${applied ? "Executed" : "Review action"}</button>
+        </div>`;
       }).join("");
       els.recommendations.querySelectorAll("button").forEach(button => {
         button.addEventListener("click", () => {
           const id = button.dataset.rec;
-          // An explanation is an answer, so it opens in the Ask pane.
-          const explain = topic => {
-            window.PageViews.show("ai", "ask");
-            renderAI(topic);
-          };
           if (state.role === "Incident Commander") return reviewCommanderAdvice(id, recs.find(rec => rec[0] === id)[2]);
           if (state.role === "AppSec Engineer") {
-            if (id === "appsec-why") return explain("why");
+            if (id === "appsec-why") return renderAI("why");
             if (id === "appsec-patch") {
               state.appsecSelectedPatch = "parameterized";
               showPage("appsec");
               renderAppSec();
               return toast("Patch suggested", "Parameterized query selected in Patch Builder.");
             }
-            return explain("tests");
+            return renderAI("tests");
           }
-          if (state.role === "Legal/Compliance") return explain(id === "legal-why" ? "why" : id === "legal-missing" ? "missing" : "challenge");
+          if (state.role === "Legal/Compliance") return renderAI(id === "legal-why" ? "why" : id === "legal-missing" ? "missing" : "challenge");
           return reviewAction(id);
         });
       });
@@ -3254,7 +3254,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         ["+04s", state.evidence < 40 ? "Evidence confidence remains low; preserve logs before patching." : "Evidence chain is usable for legal and executive reporting."],
         ["+09s", state.risk > 55 ? "Attacker momentum is high; containment should be prioritized." : "Risk is manageable if monitoring continues."],
         ["+14s", `Recommended briefing mode: ${state.phase < 2 ? "technical triage" : "executive impact"}.`]
-      ].map(line => entryRow(line[0], line[1])).join(""));
+      ].map(aiStreamLine).join(""));
       const confidence = [
         ["Scope", clamp(state.evidence * .75 + state.phase * 10, 0, 100)],
         ["Containment", clamp(100 - state.risk + state.score * .2, 0, 100)],
@@ -3265,6 +3265,17 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         <div class="confidence-track"><span style="width:${row[1]}%"></span></div>
         <span>${Math.round(row[1])}%</span>
       </div>`).join("");
+      setHTML(els.tickerTrack, [
+        `<span><b>AI</b> correlating ${current().feed.length} live events</span>`,
+        `<span><b>Risk</b> ${state.risk}%</span>`,
+        `<span><b>Evidence</b> ${state.evidence}%</span>`,
+        `<span><b>Loss</b> ${money(state.loss)}</span>`,
+        `<span><b>Phase</b> ${flowNames[state.phase]}</span>`
+      ].join(""));
+    }
+
+    function aiStreamLine([label, text]) {
+      return `<div class="ai-stream-line"><b>${label}</b><span>${text}</span></div>`;
     }
 
     // The copilot's advice to the Commander is confirmed like any other decision, never applied on one click.
@@ -3339,7 +3350,8 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         ["phase", `${flowNames[state.phase]} active. ${current().feed[state.activeEvent]?.title || "SOC signal"} selected.`],
         ["risk", `Risk ${state.risk}%, evidence ${state.evidence}%, loss ${money(state.loss)}`]
       ];
-      setHTML(els.aiStream, lines.map(line => entryRow(line[0], `${now} ${line[1]}`)).join(""));
+      setHTML(els.aiStream, lines.map(line => aiStreamLine([line[0], `${now} - ${line[1]}`])).join(""));
+      setHTML(els.tickerTrack, [`<span><b>LIVE</b> ${messages[state.liveTick % messages.length]}</span>`, ...lines.slice(1).map(line => `<span><b>${line[0].toUpperCase()}</b> ${line[1]}</span>`)].join(""));
       renderLiveStatus();
       state.elapsedSeconds += Math.max(1, Math.round(7 * state.demoSpeed));
       maybeIncidentInjects();

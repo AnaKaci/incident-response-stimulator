@@ -618,9 +618,6 @@ body.is-logged-in .dashboard .case-item-meta { color: var(--quiet); font-size: 1
 .command-groups > div { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: center; gap: 12px; }
 .command-groups dt { color: var(--quiet); font-size: 14px; }
 .command-groups dd { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
-body.is-logged-in .dashboard .prompt-row { display: flex; flex-wrap: wrap; gap: 8px; }
-body.is-logged-in .dashboard .ai-answer:is(::before, ::after) { content: none; }
-body.is-logged-in .dashboard .ai-answer { max-height: none; padding: 0; border: 0; background: none; box-shadow: none; font-size: 15px; line-height: 1.6; max-width: 76ch; }
 body.is-logged-in .incident-head .clock { min-width: 0; min-height: 0; padding: 6px 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .field { display: grid; gap: 6px; font-size: 15px; font-weight: 500; }
 
@@ -820,4 +817,10 @@ body.is-logged-in .map-head .view-buttons { flex-wrap: nowrap; margin-left: auto
   body.is-logged-in .map-head .view-buttons { width: 100%; margin-left: 0; }
   .map-head .view-buttons button { flex: 1; padding-inline: 6px; }
   .map-info { min-height: 70px; }
+}
+
+/* ===== AI Copilot ===== */
+body.is-logged-in .dashboard .ai-stream { height: auto; max-height: none; }
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track { padding-left: 14px; animation: none !important; }
 }
