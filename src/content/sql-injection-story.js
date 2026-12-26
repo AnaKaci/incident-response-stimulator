@@ -1,6 +1,6 @@
 // Story content for the SQL Injection Data Exposure exercise: the narrative phases,
 // their decisions and the feed events each phase adds. Loaded before src/app.js.
-const phases = [
+const sqlInjectionStory = [
       {
         time: "09:12",
         title: "The flag is real. Is this a bug or an incident?",

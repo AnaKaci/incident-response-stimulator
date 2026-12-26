@@ -49,6 +49,44 @@
           <p id="translation"></p>
           <div class="terminal" id="miniTerminal"></div>
         </div>`,
+    // Phishing exercise: lock the attacker out of an account, one step on screen at a time.
+    accountResponse: `
+        <div class="page-section" data-page-section="response">
+          <section class="panel simulation-card">
+            <h2>Account Response</h2>
+            <p class="small">Take a stolen account back. Save the evidence, close every way in, find the other people who typed a password, then ask to restore the account.</p>
+            <div class="view-tabs is-steps" data-view-tabs="response" aria-label="Account response steps">
+              <button data-view-tab="preserve">Preserve</button>
+              <button data-view-tab="lockout">Lock out</button>
+              <button data-view-tab="victims">Other people</button>
+              <button data-view-tab="restore">Restore</button>
+            </div>
+            <div data-pane="response:preserve">
+              <h3>Save the evidence</h3>
+              <p>Later steps change the account and delete the email. Save the sign-in log, the mailbox log and a copy of the email first.</p>
+              <div class="actions"><button class="btn primary" id="preserveBtn" type="button">Save the logs and the email</button></div>
+            </div>
+            <div data-pane="response:lockout">
+              <h3>Lock the attacker out of Dana's account</h3>
+              <p>Use what the records show the attacker did. Think about what still works after each step.</p>
+              <div class="option-list" id="lockoutActions"></div>
+              <div class="feedback" id="lockoutFeedback" aria-live="polite"></div>
+            </div>
+            <div data-pane="response:victims">
+              <h3 id="victimTitle">Who else needs a new password?</h3>
+              <p>Four other people got the same email. Check in the SIEM what each of them did, then mark who typed a password.</p>
+              <div class="check-list" id="victimList" role="group" aria-labelledby="victimTitle"></div>
+              <div class="feedback" id="victimFeedback" aria-live="polite"></div>
+              <div class="actions"><button class="btn primary" id="confirmVictimsBtn" type="button">Reset the marked passwords</button><button class="btn" id="purgeMailBtn" type="button">Remove the email from all mailboxes</button></div>
+            </div>
+            <div data-pane="response:restore">
+              <h3>Give Dana the account back</h3>
+              <dl class="kv" id="restoreChecks"></dl>
+              <div class="actions"><button class="btn primary" id="requestRestoreBtn" type="button">Ask to restore the account</button></div>
+            </div>
+            <div class="step-foot" data-step-foot="response"></div>
+          </section>
+        </div>`,
     // The WAF alert flow is split over three pages: the alert decision itself,
     // the attack map, and the SOC terminal. Each page does one job.
     incidentFlow: `

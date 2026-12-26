@@ -1,7 +1,7 @@
 // What the SQL injection exercise teaches: the answers student work is checked against,
 // the ATT&CK techniques, and the real case it is compared with. Loaded before src/app.js.
 // Answers are shown only after a wrong attempt, or in the debrief once the incident is closed.
-const lesson = {
+const sqlInjectionLesson = {
   // [ATT&CK ID, name, tactic]. "none" is a real answer: not every record shows attacker behaviour.
   techniques: [
     ["T1595", "Active Scanning", "Reconnaissance"],
@@ -66,8 +66,21 @@ const lesson = {
       ]
     }
   },
+  subjectNotification: "PENDING",
+  decisionText: "Decision recorded. Notify the authority within 72 hours. Whether to tell the affected people is still open.",
+  dataLabels: [["name", "Name"], ["email", "Email"], ["phone", "Phone number"], ["password", "Password hash"], ["payment", "Payment data"], ["auth", "Session tokens and MFA secrets"], ["special", "Health, religion or similar data"]],
+  rationaleWords: [/\b(247|rows?|records?|database|audit|logs?|query|e-00\d)\b/, /\b(emails?|passwords?|hash(es)?|names?|personal|profiles?)\b/, /\b(risks?|individuals?|customers?|people|users?|unauthori[sz]ed|attackers?|breach)\b/],
+  // The key records the evidence score counts; either one of a pair is enough.
+  scoredRecords: [["E-003"], ["E-004"], ["E-005"], ["E-006"], ["E-007", "E-008"]],
+  commanderScores: {
+    "targeted containment": [100, "You blocked the attack and kept the portal online"],
+    "full isolation": [60, "You stopped the attack by taking the portal offline"],
+    "block source IP only": [25, "The attacker could return from another address"],
+    "continue monitoring": [0, "The attack went on"]
+  },
   citations: {
     required: ["E-003", "E-005"],
+    message: "Cite the record that shows the injected request and the one that shows the rows being read.",
     unrelated: {
       "E-001": "E-001 is a normal customer lookup.",
       "E-002": "E-002 is a normal customer lookup.",
@@ -102,6 +115,7 @@ const lesson = {
     ["09:19:22", "Customers reported seeing someone else's profile.", null, "E-008"],
     ["09:27:08", "An admin login from the attacker's address failed.", "T1110", "E-006"]
   ],
+  timelineNote: "Impact on customers",
   // Hints for the next step, from a nudge to nearly the method. Each one costs points.
   hints: {
     search: ["The alert names a source address. Look for everything else that address did.", "Run search src_ip=\"198.51.100.24\" and compare the response sizes."],
@@ -138,6 +152,13 @@ const lesson = {
   // The detection exercise. Each request: [address, URI, status, bytes, user agent, is it an attack, note].
   // Students see results on the practice log; the rule is scored on the unseen log.
   detection: {
+    noun: "request",
+    lead: "Write a rule that catches SQL injection and leaves normal customers alone. It uses the same language as the SIEM. When you deploy it, it runs on new traffic, where each false alarm costs 25 points.",
+    about: "Write a rule that catches SQL injection without flagging normal customers. Test it as often as you like on the practice log. Your score comes from new traffic the rule has never seen, and each false alarm there costs 25 points.",
+    placeholder: "HTTPLogs | where uri contains \"...\"",
+    columns: [["Source IP", "src_ip"], ["Request", "uri"], ["Status", "status_code"], ["Bytes", "bytes_received"], ["User agent", "user_agent"]],
+    title: row => row.uri,
+    row: ([src_ip, uri, status_code, bytes_received, user_agent, attack, why], index) => ({ event_id: `REQ-${String(index + 1).padStart(2, "0")}`, source: "HTTPLogs", event_type: "http_request", http_method: "GET", src_ip, uri, status_code, bytes_received, user_agent, attack, why }),
     model: 'HTTPLogs | where uri contains "id=" and uri contains "select" or uri contains "id=" and uri contains " or " or uri contains "%20or%20" or uri contains "/**/" or uri contains "order by" or uri contains "sleep(" or uri contains "id=" and uri contains "\'"',
     modelWhy: "It looks for words and symbols that have no place in an id, whoever sends them. It still depends on a list, so new spellings can slip through. That is why the code fix matters more than the rule.",
     practice: [
@@ -174,6 +195,10 @@ const lesson = {
     ]
   },
   realCase: {
+    name: "MOVEit, 2023",
+    short: "MOVEit",
+    heading: "Your exercise next to MOVEit",
+    lead: "A real attack that started with the same kind of flaw as your exercise. Compare what the attackers and the defenders did.",
     intro: "In May 2023 the CL0P group used a SQL injection flaw in MOVEit Transfer, a product companies use to send each other files. The flaw was unknown to the vendor at the time. It is tracked as CVE-2023-34362.",
     timeline: [
       ["27 May 2023", "Earliest exploitation Mandiant found. In some cases data was stolen within minutes of the break-in."],

@@ -609,6 +609,7 @@ body.is-logged-in .dashboard .case-item-meta { color: var(--quiet); font-size: 1
 .scenario-lead { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px 48px; align-items: start; }
 .scenario-lead > div { display: grid; gap: 12px; }
 .scenario-lead h3 { margin: 0; }
+.scenario-lead + .scenario-lead { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--rule); }
 
 /* ===== Terminal, copilot, WAF alert ===== */
 .command-groups { display: grid; gap: 10px; margin: 0; }

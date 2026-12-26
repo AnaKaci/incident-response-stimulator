@@ -11,7 +11,8 @@ Incident Response Simulator is a static, browser-based cybersecurity training pl
 - Hidden ground truth separated from player knowledge.
 - Mini SIEM with searchable synthetic telemetry, pivoting, a short query guide, and errors that say what to change.
 - Routine events mixed in with the attack: students decide what belongs in the case, and a wrong pick comes back with the reason.
-- Detection Lab: write a rule, test it on a practice log, then deploy it on traffic it has never seen.
+- Detection Lab: write a rule, test it on a practice log, then deploy it on traffic or emails it has never seen.
+- Account Response page for the phishing scenario: save the evidence, lock the attacker out, find the other victims and restore the account.
 - Hints on the harder steps, at 5 points each.
 - Real SHA-256 evidence hashing using browser crypto.
 - Chain-of-custody history for collected evidence.
@@ -35,10 +36,14 @@ Incident Response Simulator is a static, browser-based cybersecurity training pl
 
 ## Scenarios
 
-The SQL Injection Data Exposure scenario is the current full reference implementation. Additional scenario definitions are included as authorable seeds:
+Two scenarios can be played from start to finish:
+
+- **SQL Injection Data Exposure**: an attack on a customer portal, for all four roles. Real case: MOVEit, 2023.
+- **Phishing / Account Takeover**: a stolen password in finance, for the SOC Analyst, Incident Commander and Legal. Students trace the attacker through email, web, sign-in and mailbox logs, then close every way back into the account. Real case: Twilio and Cloudflare, 2022.
+
+These are still outlines:
 
 - Ransomware / Active Directory Compromise
-- Phishing / Account Takeover
 - Business Email Compromise
 - Cloud Credential Leak
 - Insider Data Exfiltration
@@ -85,6 +90,9 @@ src/
   content/
     sql-injection-story.js     Narrative phases and decisions for the SQL injection exercise
     sql-injection-lesson.js    Correct answers, ATT&CK techniques and the real case for that exercise
+    phishing-scenario.js       Systems, hypotheses and logs of the phishing exercise
+    phishing-lesson.js         Correct answers, detection exercise and real case for phishing
+    phishing-case.js           Steps, alerts and wording of the phishing exercise (activeCase in app.js)
   engine/
     assessment.js              Checks answers, scores each role and builds the debrief
     scenario-engine.js         Loads scenarios, runs telemetry queries and attacker behaviour

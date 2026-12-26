@@ -298,7 +298,7 @@
       ]
     },
     scenarioSeed("ransomware-ad", "Ransomware / Active Directory Compromise", "Endpoint and Identity Compromise", "Advanced", "Active Directory, workstations, backup server", ["SOC Analyst", "Incident Commander", "Legal/Compliance"]),
-    scenarioSeed("phishing-account-takeover", "Phishing / Account Takeover", "Identity Compromise", "Beginner", "Email gateway, IAM, VPN, cloud mailbox", ["SOC Analyst", "Incident Commander", "Legal/Compliance"]),
+    window.PhishingScenario.definition,
     scenarioSeed("business-email-compromise", "Business Email Compromise", "Fraud and Identity", "Intermediate", "Mailbox, finance workflow, executive communications", ["SOC Analyst", "Incident Commander", "Legal/Compliance"]),
     scenarioSeed("cloud-credential-leak", "Cloud Credential Leak", "Cloud Compromise", "Advanced", "Cloud IAM, object storage, CI/CD secrets", ["SOC Analyst", "Incident Commander", "AppSec Engineer"]),
     scenarioSeed("insider-exfiltration", "Insider Data Exfiltration", "Insider Threat", "Advanced", "Endpoint, DLP, database, HR/legal workflow", ["SOC Analyst", "Incident Commander", "Legal/Compliance"]),
@@ -473,7 +473,7 @@
   }
 
   // Fields the exercise needs but a student must not see: they mark which events matter.
-  const INTERNAL_FIELDS = ["evidenceId", "signalKey", "summary", "attack", "decoy", "why"];
+  const INTERNAL_FIELDS = ["evidenceId", "signalKey", "summary", "attack", "decoy", "why", "finding"];
 
   function publicRow(row) {
     return Object.fromEntries(Object.entries(row).filter(([key]) => !INTERNAL_FIELDS.includes(key)));
@@ -487,6 +487,7 @@
     if (row.event_type === "authentication") return `Login for ${row.username}, ${row.result}`;
     if (row.event_type === "customer_complaint") return `${row.ticket_count} tickets: customers see another customer's profile data`;
     if (row.event_type === "log_gap") return row.summary;
+    if (window.PhishingScenario.describe[row.event_type]) return window.PhishingScenario.describe[row.event_type](row);
     return [String(row.event_type || "event").replace(/_/g, " "), row.action, row.command_line || row.uri].filter(Boolean).join(", ");
   }
 
@@ -520,7 +521,7 @@
     const quoted = [];
     const masked = query.replace(/"([^"]*)"/g, (_, text) => `\u0001${quoted.push(text) - 1}\u0001`);
     const restore = text => String(text).trim().replace(/\u0001(\d+)\u0001/g, (_, index) => quoted[Number(index)]);
-    if (masked.includes('"')) errors.push('A quote is opened but never closed. Put text between two quotes, like "UNION".');
+    if (masked.includes('"')) errors.push('A quote is opened but never closed. Put text between two quotes, like "admin".');
     const checkField = name => {
       const field = normalizeField(name);
       if (!fields.some(item => item.toLowerCase() === field.toLowerCase())) errors.push(`There is no field called ${name}.${didYouMean(name, fields)}`);
@@ -531,7 +532,7 @@
     if (parts.length > 1 && parts.some(part => !part)) errors.push("There is an empty step next to a |. Remove the | or write a step after it.");
     const [first, ...steps] = parts.filter(Boolean);
     if (!first) {
-      errors.push("Write a query first. Start with a log source, such as WAFLogs, or with search.");
+      errors.push(`Write a query first. Start with a log source, such as ${sources[0]}, or with search.`);
       return parsed;
     }
     if (/^search\b/i.test(first)) {
@@ -546,7 +547,7 @@
     } else {
       const source = sources.find(name => name.toLowerCase() === first.toLowerCase());
       if (source) parsed.source = source;
-      else if (/^(where|sort|project|fields|take|limit|summarize|stats)\b/i.test(first)) errors.push("Start with a log source, then add steps after a |. Example: WAFLogs | where severity == \"HIGH\".");
+      else if (/^(where|sort|project|fields|take|limit|summarize|stats)\b/i.test(first)) errors.push(`Start with a log source, then add steps after a |. Example: ${sources[0]} | sort timestamp desc.`);
       else errors.push(`There is no log source called ${restore(first)}.${didYouMean(first, sources)} Sources: ${sources.join(", ")}. To look for text in every log, put search in front of it.`);
     }
 
@@ -600,8 +601,8 @@
   function testRule(rawQuery, rows) {
     const parsed = parseQuery(rawQuery, rows);
     const errors = parsed.errors.slice();
-    if (parsed.aggregate) errors.push("A detection rule has to match single requests, so leave out summarize.");
-    if (!errors.length && !parsed.wheres.length && !parsed.freeText) errors.push("This matches every request. Add a where step that describes the attack.");
+    if (parsed.aggregate) errors.push("A detection rule has to match single events, so leave out summarize.");
+    if (!errors.length && !parsed.wheres.length && !parsed.freeText) errors.push("This matches everything. Add a where step that describes the attack.");
     return errors.length ? { errors } : { errors: [], rows: matchRows(parsed, rows) };
   }
 
@@ -898,6 +899,7 @@
 
   function createTelemetry(scenario, difficulty, seed) {
     if (scenario.id === "sql-injection") return createSqlInjectionTelemetry(scenario, difficulty, seed);
+    if (scenario.id === "phishing-account-takeover") return window.PhishingScenario.createTelemetry(scenario, difficulty, seed, { seededRandom, pick, timestampAt });
     return createGenericTelemetry(scenario, difficulty, seed);
   }
 
@@ -917,7 +919,7 @@
     const defenderActions = [];
     const eventFlags = {};
     const attacker = {
-      stage: "Reconnaissance",
+      stage: scenario.startStage || "Reconnaissance",
       currentIp: groundTruth.attackerIPs?.[0] || "203.0.113.77",
       visibility: "partial",
       pressure: difficulty.attackerPressure,
@@ -942,6 +944,7 @@
           addKnowledge("ioc", row.src_ip, "Likely", row.evidenceId || null);
           discoveries.push(`IOC observed: ${row.src_ip}`);
         }
+        if (row.finding) discoveries.push(row.finding);
         if (row.signalKey === "sql-exploit-http") discoveries.push("HTTP evidence suggests the SQLi payload reached the app and returned an abnormal response.");
         if (row.signalKey === "waf-sqli") discoveries.push("WAF evidence supports SQL injection activity but does not prove data exfiltration.");
         if (row.signalKey === "db-row-scan") discoveries.push("Database audit confirms 247 rows were queried through the web role.");
@@ -994,6 +997,10 @@
 
     function buildQueryHint(parsed, rows) {
       if (difficulty.hints === "none") return "";
+      if (scenario.queryHints) {
+        const kind = !rows.length ? "empty" : rows.some(row => groundTruth.attackerIPs?.includes(row.src_ip)) ? "attacker" : "other";
+        return scenario.queryHints[difficulty.hints === "direct" || kind === "empty" ? kind : `${kind}Soft`];
+      }
       if (!rows.length) return difficulty.hints === "direct"
         ? "No rows matched. Try searching src_ip, username, hostname, source, or broader free text."
         : "No matching telemetry in current sources.";
@@ -1124,6 +1131,16 @@
       const asset = id => assets.find(item => item.id === id);
       const service = id => services.find(item => item.id === id);
 
+      // Scenarios can describe their responses as data: the stage, what changes, and the news it makes.
+      if (scenario.responses) {
+        const response = scenario.responses[type];
+        if (!response) return events;
+        if (response.stage) setResponseStage(response.stage);
+        Object.entries(response.assets || {}).forEach(([id, change]) => Object.assign(asset(id) || {}, change));
+        Object.entries(response.services || {}).forEach(([id, change]) => Object.assign(service(id) || {}, change));
+        return [{ ...response.event }];
+      }
+
       // Blocking an address only makes the attacker move if it is the one in use and another is left.
       const spareIps = (groundTruth.attackerIPs || []).length - 1 - (attacker.infrastructureIndex || 0);
       if (type === "block_ip" && spareIps > 0 && (!detail.ip || detail.ip === attacker.currentIp)) {
@@ -1208,6 +1225,14 @@
     function tick(context = {}) {
       const events = [];
       const elapsed = Number(context.elapsedSeconds || 0);
+      if (scenario.pressure) {
+        scenario.pressure.filter(item => elapsed > item.after && !eventFlags[item.id] && !defenderActions.some(action => item.unless.includes(action.type))).forEach(item => {
+          eventFlags[item.id] = true;
+          setAttackerStage(item.stage);
+          events.push({ id: item.id, severity: item.severity, title: item.title, message: item.message });
+        });
+        return events;
+      }
       if (elapsed > 120 && !eventFlags.collection && !defenderActions.some(action => action.type === "waf_block" || action.type === "isolate_asset")) {
         eventFlags.collection = true;
         setAttackerStage("Collection");

@@ -1,4 +1,4 @@
-// Checks student work against src/content/sql-injection-lesson.js, scores each role on its own
+// Checks student work against the lesson of the running scenario (src/content/*-lesson.js), scores each role on its own
 // work, and builds the debrief. Loaded before src/app.js; everything here is called later, once its state exists.
 
 // What the checks keep track of. Starting, saving and restarting an exercise all use this list.
@@ -16,7 +16,11 @@ function freshAssessment() {
     hints: {},
     ruledOut: {},
     discoveriesSeen: {},
-    rule: { draft: "", last: null, deploys: 0, best: null }
+    rule: { draft: "", last: null, deploys: 0, best: null },
+    accountActions: {},
+    victims: {},
+    victimsConfirmed: false,
+    mailPurged: false
   };
 }
 
@@ -66,6 +70,7 @@ function takeHint(key) {
 function whyNotEvidence(row) {
   if (row.attack || row.signalKey || row.evidenceId) return "";
   if (row.why) return row.why;
+  if (lesson.notEvidence) return lesson.notEvidence(row);
   if (row.event_type === "http_request") return "This is a normal request: an ordinary address, a normal response and a normal size.";
   if (row.event_type === "database_query") return "The portal read one customer, which is what a normal page view does.";
   if (row.event_type === "authentication" && row.result === "success") return "This is a normal sign-in from the internal network.";
@@ -73,9 +78,7 @@ function whyNotEvidence(row) {
 }
 
 // ----- Detection rule -----
-const detectionRows = set => lesson.detection[set].map(([src_ip, uri, status_code, bytes_received, user_agent, attack, why], index) => ({
-  event_id: `REQ-${String(index + 1).padStart(2, "0")}`, source: "HTTPLogs", event_type: "http_request", http_method: "GET", src_ip, uri, status_code, bytes_received, user_agent, attack, why
-}));
+const detectionRows = set => lesson.detection[set].map(lesson.detection.row);
 
 function runRule(query, set) {
   const rows = detectionRows(set);
@@ -116,8 +119,7 @@ function dataClassProblems() {
 // The rationale is free text, so this checks that it says something about this case, not that it is well argued.
 function rationaleProblem(text) {
   const words = String(text).toLowerCase().match(/[a-z0-9]{2,}/g) || [];
-  const about = [/\b(247|rows?|records?|database|audit|logs?|query|e-00\d)\b/, /\b(emails?|passwords?|hash(es)?|names?|personal|profiles?)\b/, /\b(risks?|individuals?|customers?|people|users?|unauthori[sz]ed|attackers?|breach)\b/];
-  const covered = about.filter(pattern => pattern.test(words.join(" ")) || pattern.test(String(text).toLowerCase())).length;
+  const covered = lesson.rationaleWords.filter(pattern => pattern.test(words.join(" ")) || pattern.test(String(text).toLowerCase())).length;
   return new Set(words).size >= 8 && covered >= 2 ? "" : "Write at least eight different words that say what was read, whose data it was, and the risk to them.";
 }
 
@@ -130,7 +132,7 @@ function decisionProblems(rationale) {
   });
   const cited = Object.keys(state.legalCites).filter(id => state.legalCites[id]);
   cited.filter(id => lesson.citations.unrelated[id]).forEach(id => problems.push(lesson.citations.unrelated[id]));
-  if (!lesson.citations.required.every(id => cited.includes(id))) problems.push("Cite the record that shows the injected request and the one that shows the rows being read.");
+  if (!lesson.citations.required.every(id => cited.includes(id))) problems.push(lesson.citations.message);
   const text = rationaleProblem(rationale);
   if (text) problems.push(text);
   return problems;
@@ -159,12 +161,12 @@ function roleSkills() {
   };
 
   if (state.role === "Incident Commander") {
-    const decision = { "targeted containment": [100, "You blocked the attack and kept the portal online"], "full isolation": [60, "You stopped the attack by taking the portal offline"], "block source IP only": [25, "The attacker could return from another address"], "continue monitoring": [0, "The attack went on"] }[state.commandDecision] || [0, "No decision made"];
+    const decision = lesson.commanderScores[state.commandDecision] || [0, "No decision made"];
     return [
       ["Taking command", !state.commanderAccepted ? 0 : state.commanderSlaBreached ? 50 : 100, !state.commanderAccepted ? "Command not accepted" : state.commanderSlaBreached ? "Your decision came after the deadline" : "You decided before the deadline"],
       ["Containment decision", Math.max(0, decision[0] - 15 * wrong("command")), `${decision[1]}${wrong("command") ? `, after ${wrong("command")} weaker ${wrong("command") === 1 ? "decision" : "decisions"}` : ""}`],
       replies(),
-      ["Recovery", (state.patchDeployed ? 60 : 0) + (state.recoveryAuthorized ? 40 : 0), `Patch ${state.patchDeployed ? "approved" : "not approved"}, recovery ${state.recoveryAuthorized ? "authorized" : "not authorized"}`],
+      ["Recovery", (state.patchDeployed ? 60 : 0) + (state.recoveryAuthorized ? 40 : 0), `${activeCase.recovery[0]} ${state.patchDeployed ? activeCase.recovery[1] : activeCase.recovery[2]}, recovery ${state.recoveryAuthorized ? "authorized" : "not authorized"}`],
       reporting
     ];
   }
@@ -187,9 +189,9 @@ function roleSkills() {
     ];
   }
 
-  const key = ["E-003", "E-004", "E-005", "E-006"];
-  const found = key.filter(id => state.collectedEvidence[id]).length + (state.collectedEvidence["E-007"] || state.collectedEvidence["E-008"] ? 1 : 0);
-  const status = state.inboxStatuses.waf;
+  const keys = lesson.scoredRecords;
+  const found = keys.filter(ids => ids.some(id => state.collectedEvidence[id])).length;
+  const status = state.inboxStatuses[activeCase.alertId];
   const handled = ["INVESTIGATING", "ESCALATED"].includes(status) || state.incidentClock.escalatedAt !== null;
   const tagged = collectedIds().filter(tagIsRight).length;
   const theories = Object.keys(lesson.hypotheses);
@@ -200,12 +202,12 @@ function roleSkills() {
   return [
     ["Triage", Math.max(0, (handled ? 100 : status === "ASSIGNED" ? 50 : 0) - 40 * wrong("dismissed")), wrong("dismissed") ? "You dismissed the real alert" : handled ? "You worked on the real alert" : "The real alert was not investigated"],
     ["False alarms", Math.max(0, share(closed, 3) - 15 * wrong("falseAlarm")), `${closed} of 3 closed as false alarms${wrong("falseAlarm") ? `, ${wrong("falseAlarm")} escalated by mistake` : ""}`],
-    ["Evidence", Math.max(0, share(found, 5) - 5 * wrong("noise")), `${found} of 5 key records collected${wrong("noise") ? `, ${wrong("noise")} unrelated ${wrong("noise") === 1 ? "event" : "events"} added` : ""}`],
-    ["Preservation", state.snapshotFirst === null ? 0 : state.snapshotFirst ? 100 : 60, state.snapshotFirst === null ? "No database snapshot" : state.snapshotFirst ? "Snapshot taken before containment" : "Snapshot taken after containment changed the system"],
+    ["Evidence", Math.max(0, share(found, keys.length) - 5 * wrong("noise")), `${found} of ${keys.length} key records collected${wrong("noise") ? `, ${wrong("noise")} unrelated ${wrong("noise") === 1 ? "event" : "events"} added` : ""}`],
+    ["Preservation", state.snapshotFirst === null ? 0 : state.snapshotFirst ? 100 : 60, activeCase.preservation[state.snapshotFirst === null ? 0 : state.snapshotFirst ? 1 : 2]],
     ["ATT&CK mapping", share(tagged, Math.max(5, collectedIds().length)), `${tagged} of ${Math.max(5, collectedIds().length)} records matched to the right technique`],
     ["Analysis", share(right, theories.length), `${right} of ${theories.length} verdicts supported by the evidence`],
     ["Escalation", Math.max(0, (state.incidentClock.escalatedAt !== null ? 100 : 0) - 15 * wrong("escalate")), state.incidentClock.escalatedAt === null ? "Not escalated" : wrong("escalate") ? "Escalated after trying without enough evidence" : "Escalated with the evidence attached"],
-    ["Containment", state.appliedRecs.contain ? 100 : state.terminalLines.some(line => line.includes("blocked at the edge")) ? 40 : 0, state.appliedRecs.contain ? "The payload is blocked from any address" : "The payload can still get through"],
+    ...(activeCase.extraSkills ? activeCase.extraSkills({ wrong, tries }) : [["Containment", state.appliedRecs.contain ? 100 : state.terminalLines.some(line => line.includes("blocked at the edge")) ? 40 : 0, state.appliedRecs.contain ? "The payload is blocked from any address" : "The payload can still get through"]]),
     ["Detection rule", state.rule.best ? state.rule.best.score : 0, state.rule.best ? `Caught ${state.rule.best.caught} of ${state.rule.best.attacks} new attacks with ${state.rule.best.falseAlarms} false ${state.rule.best.falseAlarms === 1 ? "alarm" : "alarms"}${state.rule.deploys > 1 ? `, deployed ${state.rule.deploys} times` : ""}` : "No rule deployed"],
     ...(answers.length ? [["Decisions", Math.round(answers.reduce((sum, item) => sum + (points[item.tone] ?? 0), 0) / answers.length), `${answers.filter(item => item.tone === "good").length} of ${answers.length} WAF questions answered well`]] : []),
     reporting
@@ -239,7 +241,7 @@ function debriefHTML(debrief) {
   const mark = item => item.right ? ["Correct", "is-good"] : item.yours && item.yours !== "Not tagged" ? ["Incorrect", "is-weak"] : ["Not answered", "is-fair"];
   const orList = items => items.map(item => `"${item.toLowerCase()}"`).join(items.length > 2 ? ", " : " or ").replace(/, ([^,]*)$/, " or $1");
   return `<h3>What really happened</h3>
-    <ol class="line-list">${debrief.timeline.map(item => row(`${item.time} ${item.text}`, item.technique ? `ATT&CK: ${item.technique}` : item.evidence === "unlogged" ? "No log confirms it, so the correct finding is that persistence is unknown" : "Impact on customers", item.evidence === "unlogged" ? "Not in the logs" : item.found === null ? "In the SIEM" : item.found ? "You found it" : `You missed ${item.evidence}`, item.found === null ? "" : item.found ? "is-good" : "is-weak")).join("")}</ol>
+    <ol class="line-list">${debrief.timeline.map(item => row(`${item.time} ${item.text}`, item.technique ? `ATT&CK: ${item.technique}` : item.evidence === "unlogged" ? "No log confirms it, so the correct finding is that persistence is unknown" : lesson.timelineNote, item.evidence === "unlogged" ? "Not in the logs" : item.found === null ? "In the SIEM" : item.found ? "You found it" : `You missed ${item.evidence}`, item.found === null ? "" : item.found ? "is-good" : "is-weak")).join("")}</ol>
     <h3>Your verdicts</h3>
     <ul class="line-list">${debrief.verdicts.map(item => row(item.title, `${item.yours ? `You said "${item.yours.toLowerCase()}".` : "You gave no verdict."} The evidence supports ${orList(item.answer)}. ${item.why}`, ...mark(item))).join("")}</ul>
     <h3>Your ATT&amp;CK mapping</h3>
@@ -251,7 +253,7 @@ function debriefHTML(debrief) {
     <p>${lesson.detection.modelWhy}</p>
     <h3>What went wrong along the way</h3>
     ${debrief.mistakes.length ? `<ul class="line-list">${debrief.mistakes.map(item => row(item.what, item.why, item.role, "")).join("")}</ul>` : `<p>No wrong attempts in any role.</p>`}
-    <div class="actions"><button class="btn primary" type="button" data-open-real-case>Compare with a real case: MOVEit</button></div>`;
+    <div class="actions"><button class="btn primary" type="button" data-open-real-case>Compare with a real case: ${lesson.realCase.short}</button></div>`;
 }
 
 function realCaseHTML() {
@@ -260,8 +262,8 @@ function realCaseHTML() {
   return `<p>${real.intro}</p>
     <h3>How it unfolded</h3>
     <dl class="kv is-prose">${real.timeline.map(([date, text]) => `<div><dt>${date}</dt><dd>${text}</dd></div>`).join("")}</dl>
-    <h3>Your exercise next to MOVEit</h3>
-    <div class="table-scroll" tabindex="0" role="region" aria-label="Comparison table"><table class="data-table compare-table"><thead><tr><th scope="col"><span class="sr-only">Topic</span></th><th scope="col">Your exercise</th><th scope="col">MOVEit, 2023</th></tr></thead>
+    <h3>${real.heading}</h3>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Comparison table"><table class="data-table compare-table"><thead><tr><th scope="col"><span class="sr-only">Topic</span></th><th scope="col">Your exercise</th><th scope="col">${real.name}</th></tr></thead>
       <tbody>${real.compare.map(([topic, here, there]) => `<tr><th scope="row">${topic}</th><td>${here}</td><td>${there}</td></tr>`).join("")}</tbody></table></div>
     <h3>What defenders learned</h3>
     <dl class="kv is-prose">${real.lessons.map(([title, text]) => `<div><dt>${title}</dt><dd>${text}</dd></div>`).join("")}</dl>

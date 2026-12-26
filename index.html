@@ -74,6 +74,7 @@
       </div>
       <div class="nav-group" role="group" aria-labelledby="nav-group-respond">
         <span class="nav-group-label" id="nav-group-respond">Respond</span>
+        <button class="nav-btn" type="button" data-page="response">Account Response</button>
         <button class="nav-btn" type="button" data-page="appsec">AppSec</button>
         <button class="nav-btn" type="button" data-page="legal">Legal</button>
         <button class="nav-btn" type="button" data-page="approvals">Approvals</button>
@@ -100,7 +101,7 @@
       <div class="case-name">
         <span class="red-dot" aria-hidden="true"></span>
         <strong>Incident active</strong>
-        <span class="case-target">customer-portal-prod</span>
+        <span class="case-target" id="caseTarget">customer-portal-prod</span>
       </div>
       <dl class="case-facts">
         <div><dt>Elapsed</dt><dd class="incident-clock" id="incidentTimer">00:00</dd></div>
@@ -228,7 +229,7 @@
             <div data-pane="room:background">
               <div class="split">
                 <div data-role-partial="socAnalyst:translation"></div>
-                <div>
+                <div data-case-only="sql-injection">
                   <h3>CTF origin</h3>
                   <p>Original CTF signal available. Production incident requires independent validation.</p>
                   <button class="btn ghost" id="ctfToggle" type="button">View original CTF evidence</button>
@@ -294,7 +295,7 @@
               <div class="table-scroll"><table class="data-table" id="assetStateGrid"></table></div>
             </div>
             <div data-pane="assets:contain">
-              <p class="pane-lead">Actions take effect straight away and show up in service health. The SOC Analyst has to request portal isolation.</p>
+              <p class="pane-lead">Actions take effect straight away and show up in service health.<span data-case-only="sql-injection"> The SOC Analyst has to request portal isolation.</span></p>
               <div class="option-list" id="containmentActionGrid"></div>
             </div>
             <div data-pane="assets:tasks">
@@ -384,6 +385,8 @@
           </section>
         </div>
 
+        <div data-role-partial="socAnalyst:accountResponse"></div>
+
         <div data-role-partial="appsecEngineer:workspace"></div>
 
         <div data-role-partial="legalCompliance:workspace"></div>
@@ -394,7 +397,7 @@
             <p class="small">SOC requests high-impact actions. The Incident Commander approves or rejects them.</p>
             <div class="request-row analyst-only">
               <span>Need a decision from another role?</span>
-              <button class="btn primary" id="requestIsolationBtn" type="button">Request portal isolation</button>
+              <button class="btn primary" id="requestIsolationBtn" type="button" data-case-only="sql-injection">Request portal isolation</button>
               <button class="btn" id="requestLegalBtn" type="button">Request legal notification review</button>
             </div>
             <ul class="line-list" id="approvalQueue"></ul>
@@ -474,8 +477,8 @@
         <div class="page-section" data-page-section="detection">
           <section class="panel simulation-card">
             <h2>Detection Lab</h2>
-            <p class="small">Write a rule that catches SQL injection without flagging normal customers. Test it as often as you like on the practice log. Your score comes from new traffic the rule has never seen, and each false alarm there costs 25 points.</p>
-            <p class="pane-lead">Write a rule that catches SQL injection and leaves normal customers alone. It uses the same language as the SIEM. When you deploy it, it runs on new traffic, where each false alarm costs 25 points.</p>
+            <p class="small" id="detectionAbout">Write a rule that catches SQL injection without flagging normal customers. Test it as often as you like on the practice log. Your score comes from new traffic the rule has never seen, and each false alarm there costs 25 points.</p>
+            <p class="pane-lead" id="detectionLead">Write a rule that catches SQL injection and leaves normal customers alone. It uses the same language as the SIEM. When you deploy it, it runs on new traffic, where each false alarm costs 25 points.</p>
             <label class="field" for="ruleQuery">Your rule
               <textarea id="ruleQuery" name="rule" rows="3" spellcheck="false" autocomplete="off" placeholder='HTTPLogs | where uri contains "..."'></textarea>
             </label>
@@ -493,8 +496,8 @@
 
         <div class="page-section" data-page-section="realcase">
           <section class="panel simulation-card">
-            <h2>Real case: MOVEit, 2023</h2>
-            <p class="small">A real attack that started with the same kind of flaw as your exercise. Compare what the attackers and the defenders did.</p>
+            <h2 id="realCaseTitle">Real case: MOVEit, 2023</h2>
+            <p class="small" id="realCaseLead">A real attack that started with the same kind of flaw as your exercise. Compare what the attackers and the defenders did.</p>
             <div class="lesson" id="realCase"></div>
           </section>
         </div>
@@ -524,6 +527,7 @@
   <script src="src/services/firebase-config.js?v=dev"></script>
   <script type="module" src="src/services/auth.js?v=dev"></script>
   <!-- Scenario engine, role page templates and the story content -->
+  <script src="src/content/phishing-scenario.js?v=dev"></script>
   <script src="src/engine/scenario-engine.js?v=dev"></script>
   <script src="src/roles/soc-analyst.js?v=dev"></script>
   <script src="src/roles/incident-commander.js?v=dev"></script>
@@ -532,6 +536,8 @@
   <script src="src/content/sql-injection-story.js?v=dev"></script>
   <!-- What the exercise teaches, and the checks and scores built on it -->
   <script src="src/content/sql-injection-lesson.js?v=dev"></script>
+  <script src="src/content/phishing-lesson.js?v=dev"></script>
+  <script src="src/content/phishing-case.js?v=dev"></script>
   <script src="src/engine/assessment.js?v=dev"></script>
   <!-- Page views first (the app opens panes through them), then the simulator and the helpers around it -->
   <script src="src/ui/page-views.js?v=dev"></script>
