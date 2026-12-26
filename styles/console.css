@@ -855,8 +855,9 @@ body.is-logged-in .report.show { grid-template-columns: minmax(0, 1fr); gap: 20p
 .report-facts dd { margin: 4px 0 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .score-list, .report-journey { margin: 0; padding: 0; list-style: none; }
-.score-row { display: grid; grid-template-columns: 190px minmax(0, 1fr) 36px 92px; align-items: center; gap: 6px 16px; padding: 10px 0; font-size: 15px; }
+.score-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 36px 92px; align-items: center; gap: 6px 16px; padding: 10px 0; font-size: 15px; }
 .score-row b { text-align: right; font-variant-numeric: tabular-nums; }
+.score-why { display: block; color: var(--quiet); font-size: 14px; line-height: 1.45; }
 .score-bar { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; }
 .score-bar span { display: block; height: 100%; border-radius: 4px; background: var(--tone); }
 .score-word, .report-effect { color: var(--tone); font-size: 14px; }
@@ -891,3 +892,21 @@ body.is-logged-in .report.show { grid-template-columns: minmax(0, 1fr); gap: 20p
 body.is-logged-in .dashboard .panel p.pane-lead,
 body.is-logged-in .dashboard [data-pane="waf:decide"] .questions p,
 body.is-logged-in .report .report-title p { max-width: none; }
+
+/* ===== Answer checks, technique tags and the real case ===== */
+.feedback { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.feedback:empty, .option-list:empty { display: none; }
+.feedback h4 { margin: 8px 0 0; }
+.feedback .check { align-content: start; }
+#patchBuilder { grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); }
+body.is-logged-in .dashboard .field textarea { padding: 10px 12px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 8px; color: var(--text); background: rgba(255, 255, 255, .02); font: 400 15px/1.5 "Inter", ui-sans-serif, system-ui, sans-serif; }
+.report [data-pane="final:debrief"] > .line-list + h3 { margin-top: 20px; }
+.feedback > p { margin: 0; }
+.option code { overflow-wrap: anywhere; }
+.check:disabled { cursor: default; }
+.case-technique { max-width: 380px; }
+.lesson { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.lesson > p { max-width: 70ch; margin: 0; }
+.lesson h3 { margin: 12px 0 0; }
+.source-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 15px; }
+.source-list a { color: var(--mint); text-underline-offset: 3px; }

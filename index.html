@@ -84,6 +84,7 @@
       <div class="nav-group" role="group" aria-labelledby="nav-group-close-out">
         <span class="nav-group-label" id="nav-group-close-out">Close out</span>
         <button class="nav-btn" type="button" data-page="reportbuilder" id="reportBuilderNavBtn">Report Builder</button>
+        <button class="nav-btn" type="button" data-page="realcase">Real Case</button>
       </div>
       <div class="nav-group" role="group" aria-labelledby="nav-group-help">
         <span class="nav-group-label" id="nav-group-help">Help</span>
@@ -260,7 +261,7 @@
         <div class="page-section" data-page-section="hypotheses">
           <section class="panel simulation-card">
             <h2>Incident Hypotheses</h2>
-            <p class="small">Track what is confirmed, likely, possible, unknown, or rejected based on collected evidence.</p>
+            <p class="small">Give your verdict on each hypothesis, using the evidence you collected. The debrief shows which verdicts the evidence supports.</p>
             <p class="page-status" id="knowledgeBadge"></p>
             <div class="hypothesis-list" id="hypothesisGrid"></div>
             <form class="hypothesis-form" id="hypothesisForm">
@@ -414,6 +415,7 @@
               </div>
             </div>
             <div data-pane="evidence:case">
+              <p class="pane-lead" id="caseLead">Match each record to the technique it shows. The debrief gives the right mapping after the incident is closed.</p>
               <div class="case-file" id="collectedEvidenceList"></div>
             </div>
             <div data-pane="evidence:records">
@@ -463,6 +465,14 @@
             </div>
           </section>
         </div>
+
+        <div class="page-section" data-page-section="realcase">
+          <section class="panel simulation-card">
+            <h2>Real case: MOVEit, 2023</h2>
+            <p class="small">A real attack that started with the same kind of flaw as your exercise. Compare what the attackers and the defenders did.</p>
+            <div class="lesson" id="realCase"></div>
+          </section>
+        </div>
       </main>
     </section>
 
@@ -495,6 +505,9 @@
   <script src="src/roles/appsec-engineer.js?v=dev"></script>
   <script src="src/roles/legal-compliance.js?v=dev"></script>
   <script src="src/content/sql-injection-story.js?v=dev"></script>
+  <!-- What the exercise teaches, and the checks and scores built on it -->
+  <script src="src/content/sql-injection-lesson.js?v=dev"></script>
+  <script src="src/engine/assessment.js?v=dev"></script>
   <!-- Page views first (the app opens panes through them), then the simulator and the helpers around it -->
   <script src="src/ui/page-views.js?v=dev"></script>
   <script src="src/app.js?v=dev"></script>

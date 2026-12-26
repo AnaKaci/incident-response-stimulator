@@ -250,28 +250,28 @@
           response: "Targeted WAF block and root-cause patch"
         },
         {
-          id: "T1083",
-          tactic: "Discovery",
-          technique: "File and Directory Discovery",
+          id: "T1595",
+          tactic: "Reconnaissance",
+          technique: "Active Scanning",
           activity: "Route probing for /admin/export and customer endpoints",
           evidence: ["E-003"],
           telemetry: ["HTTPLogs"],
           response: "Hunt source IP and user-agent across web logs"
         },
         {
-          id: "T1005",
+          id: "T1213.006",
           tactic: "Collection",
-          technique: "Data from Local System",
+          technique: "Data from Information Repositories: Databases",
           activity: "Customer rows queried via application database role",
           evidence: ["E-005"],
           telemetry: ["DatabaseLogs"],
           response: "Preserve DB audit and scope accessed fields"
         },
         {
-          id: "T1078",
-          tactic: "Defense Evasion",
-          technique: "Valid Accounts",
-          activity: "Possible follow-on admin login attempts",
+          id: "T1110",
+          tactic: "Credential Access",
+          technique: "Brute Force",
+          activity: "Failed admin login from the attacker's address",
           evidence: ["E-006"],
           telemetry: ["AuthLogs", "IAM"],
           response: "Review failed/successful authentication before declaring compromise"

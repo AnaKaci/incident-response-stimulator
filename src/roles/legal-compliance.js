@@ -23,22 +23,24 @@
             </div>
             <div data-pane="legal:data">
               <h3>Data classification</h3>
-              <p>Mark each kind of personal data the evidence shows was involved.</p>
+              <p>Mark each kind of personal data the evidence shows was read. The Personal Data record in the Evidence Center lists what each log says.</p>
               <div class="check-list" id="dataClassificationGrid"></div>
             </div>
             <div data-pane="legal:exposure">
               <h3>Exposure assessment</h3>
               <div class="stack" id="exposureAssessment"></div>
+              <div class="feedback" id="exposureFeedback" aria-live="polite"></div>
               <div class="actions"><button class="btn primary" id="saveExposureBtn" type="button">Save assessment</button></div>
             </div>
             <div data-pane="legal:decision">
               <h3>Regulatory assessment</h3>
               <div class="stack" id="notificationDecision"></div>
+              <div class="feedback" id="legalQuestions"></div>
               <label class="field" for="legalRationale">Decision rationale
                 <textarea id="legalRationale" rows="4" placeholder="Which facts support this decision?"></textarea>
               </label>
+              <div class="feedback" id="legalDecision" aria-live="polite"></div>
               <div class="actions"><button class="btn primary" id="recordLegalDecisionBtn" type="button">Record legal decision</button></div>
-              <p id="legalDecision" aria-live="polite"></p>
             </div>
             <div data-pane="legal:record">
               <div class="split">

@@ -101,7 +101,7 @@
       appsecExploitReproduced: false,
       appsecTraceInspected: false,
       appsecRootCauseConfirmed: false,
-      appsecSelectedPatch: "parameterized",
+      appsecSelectedPatch: "",
       appsecPatchApplied: false,
       appsecDeploymentRequested: false,
       legalHandoffAccepted: false,
@@ -115,7 +115,8 @@
       legalDraft: "",
       legalDecisionRecorded: false,
       legalClockStartedAt: null,
-      legalComms: {}
+      legalComms: {},
+      ...freshAssessment()
     };
 
     function hydrateRolePartials() {
@@ -501,7 +502,7 @@
         text: "Containment must stop active exploitation without destroying evidence or causing unnecessary downtime.",
         tools: [
           ["WAF block", "Move verified SQLi rule from monitor to block mode."],
-          ["Patch pipeline", "Deploy parameterized query fix with health monitoring."],
+          ["Patch pipeline", "Deploy the tested fix with health monitoring."],
           ["Credential rotation", "Rotate web_portal_ro and reduce database permissions."]
         ]
       },
@@ -568,26 +569,26 @@
     const roleAccess = {
       "SOC Analyst": {
         home: "warroom",
-        pages: ["scenarios", "warroom", "wafalert", "attackmap", "terminal", "inbox", "siem", "hypotheses", "assets", "evidence", "ai", "approvals", "reportbuilder"],
-        modules: ["Scenarios", "Dashboard", "WAF Alert", "Attack Map", "SOC Terminal", "SOC Inbox", "Mini SIEM", "Hypotheses", "Assets", "Evidence Center", "AI Copilot", "Approvals", "Report Builder"],
+        pages: ["scenarios", "warroom", "wafalert", "attackmap", "terminal", "inbox", "siem", "hypotheses", "assets", "evidence", "ai", "approvals", "reportbuilder", "realcase"],
+        modules: ["Scenarios", "Dashboard", "WAF Alert", "Attack Map", "SOC Terminal", "SOC Inbox", "Mini SIEM", "Hypotheses", "Assets", "Evidence Center", "AI Copilot", "Approvals", "Report Builder", "Real Case"],
         console: ["access granted: SIEM, WAF, HTTP logs", "primary mission: validate alert and preserve evidence", "restricted: legal notification authority"]
       },
       "Incident Commander": {
         home: "warroom",
-        pages: ["scenarios", "warroom", "inbox", "hypotheses", "assets", "comms", "approvals", "ai", "reportbuilder"],
-        modules: ["Scenarios", "Dashboard", "Incident Updates", "Hypotheses", "Assets", "Crisis Comms", "Approvals", "AI Command Advisor", "Executive Report"],
+        pages: ["scenarios", "warroom", "inbox", "hypotheses", "assets", "comms", "approvals", "ai", "reportbuilder", "realcase"],
+        modules: ["Scenarios", "Dashboard", "Incident Updates", "Hypotheses", "Assets", "Crisis Comms", "Approvals", "AI Command Advisor", "Executive Report", "Real Case"],
         console: ["access granted: status board, comms, business impact", "primary mission: coordinate owners and decisions", "restricted: raw credential material"]
       },
       "AppSec Engineer": {
         home: "warroom",
-        pages: ["scenarios", "warroom", "appsec", "siem", "hypotheses", "assets", "evidence", "ai", "reportbuilder"],
-        modules: ["Scenarios", "Dashboard", "AppSec Workspace", "Mini SIEM", "Hypotheses", "Assets", "AppSec Evidence", "AI AppSec Assistant", "Remediation Report"],
+        pages: ["scenarios", "warroom", "appsec", "siem", "hypotheses", "assets", "evidence", "ai", "reportbuilder", "realcase"],
+        modules: ["Scenarios", "Dashboard", "AppSec Workspace", "Mini SIEM", "Hypotheses", "Assets", "AppSec Evidence", "AI AppSec Assistant", "Remediation Report", "Real Case"],
         console: ["access granted: code trace, reproduction lab, patch pipeline, regression tests", "primary mission: reproduce, confirm root cause, remediate, and request deployment", "restricted: incident declaration, legal notification, executive containment authority"]
       },
       "Legal/Compliance": {
         home: "warroom",
-        pages: ["scenarios", "warroom", "legal", "hypotheses", "assets", "comms", "evidence", "ai", "reportbuilder"],
-        modules: ["Scenarios", "Dashboard", "Legal Assessment", "Hypotheses", "Assets", "Communications Approval", "Compliance Evidence", "AI Legal Assistant", "Compliance Report"],
+        pages: ["scenarios", "warroom", "legal", "hypotheses", "assets", "comms", "evidence", "ai", "reportbuilder", "realcase"],
+        modules: ["Scenarios", "Dashboard", "Legal Assessment", "Hypotheses", "Assets", "Communications Approval", "Compliance Evidence", "AI Legal Assistant", "Compliance Report", "Real Case"],
         console: ["access granted: incident facts, data categories, communication drafts", "primary mission: assess notification duties and document legal decision", "restricted: raw exploit tooling and production remediation"]
       }
     };
@@ -715,7 +716,7 @@
       ["waf", "WAF alert", "Confirms SQLi signatures and containment blocking."],
       ["iam", "IAM logs", "Shows service account use and credential rotation."],
       ["support", "Customer ticket", "Connects technical incident to real customer impact."],
-      ["patch", "Patch diff", "Documents root-cause remediation with parameterized query."]
+      ["patch", "Patch diff", "Documents the fix in the code."]
     ];
 
     const phaseBriefings = [
@@ -1048,33 +1049,33 @@
     function renderHypotheses() {
       if (!els.hypothesisGrid) return;
       syncRuntimeState();
-      const collectedIds = Object.keys(state.collectedEvidence);
       const runtimeHypotheses = scenarioRuntime ? scenarioRuntime.evaluateHypotheses(state.collectedEvidence) : [];
       const custom = state.customHypotheses.map(item => ({
         ...item,
-        calculatedConfidence: Math.max(5, Math.min(80, collectedIds.length * 12)),
-        suggestedState: collectedIds.length >= 3 ? "Likely" : "Needs More Evidence",
-        attachedEvidence: collectedIds
+        calculatedConfidence: null,
+        attachedEvidence: []
       }));
       const hypotheses = runtimeHypotheses.concat(custom);
       if (els.knowledgeBadge) els.knowledgeBadge.textContent = `${state.playerKnowledge.initialFacts.length} known facts, ${state.playerKnowledge.unknowns.length} unknowns`;
       const changed = setHTML(els.hypothesisGrid, hypotheses.map(hypothesis => {
-        const currentStatus = state.hypothesisOverrides[hypothesis.id] || hypothesis.status || hypothesis.suggestedState;
+        const call = state.hypothesisOverrides[hypothesis.id] || "";
+        const records = hypothesis.attachedEvidence?.length || 0;
         const evidence = hypothesis.attachedEvidence?.length ? hypothesis.attachedEvidence.join(", ") : "No evidence attached";
         const contradictions = hypothesis.contradictions?.length ? hypothesis.contradictions.join("; ") : "None documented";
         const id = escapeHtml(hypothesis.id);
         return `<article class="hypothesis">
           <div class="hypothesis-main">
             <h3>${escapeHtml(hypothesis.title)}</h3>
-            <p>The evidence so far suggests: ${escapeHtml(hypothesis.suggestedState.toLowerCase())}</p>
+            <p>${hypothesis.calculatedConfidence === null ? "Your own hypothesis. No record is linked to it." : `${records} of your collected records ${records === 1 ? "supports" : "support"} it`}</p>
           </div>
           <div class="hypothesis-confidence">
-            <span><b>${hypothesis.calculatedConfidence}%</b> confidence</span>
-            <div class="confidence-meter" aria-hidden="true"><span style="width:${hypothesis.calculatedConfidence}%"></span></div>
+            ${hypothesis.calculatedConfidence === null ? "" : `<span><b>${hypothesis.calculatedConfidence}%</b> confidence</span>
+            <div class="confidence-meter" aria-hidden="true"><span style="width:${hypothesis.calculatedConfidence}%"></span></div>`}
           </div>
           <label class="hypothesis-status">Your call
             <select data-hypothesis-status="${id}" aria-label="Your call on: ${escapeHtml(hypothesis.title)}">
-              ${["Confirmed", "Likely", "Possible", "Unlikely", "Rejected", "Needs More Evidence"].map(status => `<option value="${status}" ${status === currentStatus ? "selected" : ""}>${status}</option>`).join("")}
+              <option value="" ${call ? "" : "selected"} disabled>Choose a verdict</option>
+              ${["Confirmed", "Likely", "Possible", "Unlikely", "Rejected", "Needs More Evidence"].map(status => `<option value="${status}" ${status === call ? "selected" : ""}>${status}</option>`).join("")}
             </select>
           </label>
           <details class="more" data-key="${id}">
@@ -1088,6 +1089,8 @@
         state.hypothesisOverrides[select.dataset.hypothesisStatus] = select.value;
         logAction(`Hypothesis updated: ${select.dataset.hypothesisStatus} -> ${select.value}`);
         renderHypotheses();
+        renderObjective();
+        els.hypothesisGrid.querySelector(`[data-hypothesis-status="${select.dataset.hypothesisStatus}"]`)?.focus();
         renderReportBuilder();
       }));
     }
@@ -1277,7 +1280,8 @@
           supportComplaints: state.supportComplaints,
           stageIndex: state.stageIndex,
           objectiveSeen: state.objectiveSeen,
-          paused: state.paused
+          paused: state.paused,
+          ...Object.fromEntries(Object.keys(freshAssessment()).map(key => [key, state[key]]))
         },
         runtime: scenarioRuntime ? scenarioRuntime.serialize() : null
       };
@@ -1331,7 +1335,9 @@
           toast("No saved exercise", "Start and save an exercise first.", "bad");
           return;
         }
-        Object.assign(state, payload.state);
+        Object.assign(state, freshAssessment(), payload.state);
+        // Saves from before the answer checks had the correct patch selected from the start.
+        if (!payload.state.attempts && !state.appsecPatchApplied) state.appsecSelectedPatch = "";
         // Older saves kept the "recorded" mark but lost the decision itself, so Legal can record it again.
         if (state.legalDecisionRecorded && !state.legalRationale) state.legalDecisionRecorded = false;
         if (els.legalRationale) els.legalRationale.value = state.legalRationale || state.legalDraft || "";
@@ -1424,7 +1430,7 @@
           summary: "Investigate and remediate the app.",
           status: appsecReady() ? "HANDOFF AVAILABLE" : "STANDBY",
           statusClass: appsecReady() ? "active" : "standby",
-          briefing: appsecReady() ? "Commander has assigned AppSec to validate the vulnerable endpoint. Reproduce the exploit safely, confirm root cause, apply the parameterized-query fix, and request deployment approval." : "You can review application ownership and public incident context. Remediation actions remain gated until Commander assigns AppSec.",
+          briefing: appsecReady() ? "Commander has assigned AppSec to validate the vulnerable endpoint. Reproduce the exploit safely, confirm root cause, fix the code, and request deployment approval." : "You can review application ownership and public incident context. Remediation actions remain gated until Commander assigns AppSec.",
           objective: appsecReady() ? "Accept the remediation handoff." : "Review context without starting remediation prematurely."
         },
         "Legal/Compliance": {
@@ -1582,7 +1588,7 @@
             "Confirm root cause and build fix",
             [
               ["Confirm dynamic SQL root cause", state.appsecRootCauseConfirmed],
-              ["Select parameterized query remediation", state.appsecSelectedPatch === "parameterized"],
+              ["Choose a fix", Boolean(state.appsecSelectedPatch)],
               ["Apply PATCH-204", state.appsecPatchApplied]
             ]
           ],
@@ -1775,6 +1781,7 @@
             steps: [
               { label: "The Incident Commander assigns the fix to you", done: appsecReady() || Boolean(state.appsecHandoffAccepted), owner: "Incident Commander" },
               { label: "Accept the SOC handoff", done: p[0][0], blocked: !appsecReady() && !state.appsecHandoffAccepted, page: "appsec", target: "#acceptAppsecHandoffBtn" },
+              { label: "Run the normal request so you have something to compare", done: Boolean(state.appsecBaselineRun), blocked: !state.appsecHandoffAccepted, page: "appsec", target: "#runBaselineBtn" },
               { label: "Reproduce the exploit in the safe lab", done: p[0][1], blocked: !state.appsecHandoffAccepted, page: "appsec", target: "#runExploitBtn" },
               { label: "Inspect the vulnerable endpoint's code", done: p[0][2], blocked: !state.appsecHandoffAccepted, page: "appsec", target: "#inspectCodeBtn" }
             ]
@@ -1783,8 +1790,9 @@
             title: "Confirm the root cause and build a fix",
             text: "Confirm the SQL is built from user input, then apply a fix that removes the cause.",
             steps: [
+              { label: "Pick the line of code that causes the flaw", done: p[1][0] || Boolean(state.rootCauseLine), page: "appsec", target: "#rootCauseOptions" },
               { label: "Confirm the root cause", done: p[1][0], page: "appsec", target: "#confirmRootCauseBtn" },
-              { label: "Choose the parameterized query fix", done: p[1][1], page: "appsec", target: "#patchBuilder" },
+              { label: "Choose the fix that removes the cause", done: p[1][1], page: "appsec", target: "#patchBuilder" },
               { label: "Apply PATCH-204", done: p[1][2], page: "appsec", target: "#applyPatchBtn" }
             ]
           },
@@ -1814,7 +1822,7 @@
             steps: [
               { label: "The SOC Analyst confirms the facts and hands off to Legal", done: legalReady() || Boolean(state.legalHandoffAccepted), owner: "SOC Analyst" },
               { label: "Accept the legal handoff", done: Boolean(state.legalHandoffAccepted), blocked: !legalReady() && !state.legalHandoffAccepted, page: "legal", target: "#acceptLegalHandoffBtn" },
-              { label: "Mark at least three data types involved", done: classes >= 3, blocked: !state.legalHandoffAccepted, page: "legal", target: "#dataClassificationGrid" },
+              { label: "Mark the data types the evidence supports", done: classes >= 2, blocked: !state.legalHandoffAccepted, page: "legal", target: "#dataClassificationGrid" },
               { label: "Save the exposure assessment", done: Boolean(state.legalExposureSaved), blocked: !state.legalHandoffAccepted, page: "legal", target: "#saveExposureBtn" }
             ]
           },
@@ -1822,6 +1830,7 @@
             title: "Decide who must be notified",
             text: "Decide the breach status and notification duties, and record why.",
             steps: [
+              { label: "Answer both questions and cite the records", done: Boolean(state.legalDecisionRecorded) || (Object.keys(lesson.breachQuestions).every(id => state.legalAnswers[id]) && Object.values(state.legalCites).some(Boolean)), page: "legal", target: "#legalQuestions" },
               { label: "Write your reasoning in the rationale box", done: Boolean(state.legalRationale) || state.legalDraft.trim().length >= 20, page: "legal", target: "#legalRationale" },
               { label: "Record the notification decision", done: Boolean(state.legalDecisionRecorded), page: "legal", target: "#recordLegalDecisionBtn" }
             ]
@@ -1860,10 +1869,13 @@
         },
         {
           title: "Contain the attack",
-          text: "Preserve evidence first, then stop the attack.",
+          text: "Preserve evidence, stop the attack, then finish your analysis.",
           steps: [
             { label: "Snapshot the database to preserve evidence", done: p[2][0], page: "terminal", target: "#socCommandRun", prepare: prefill("snapshot db") },
             { label: "Block the active SQL injection payload", done: p[2][1], page: "terminal", target: "#socCommandRun", prepare: prefill("block sqli") },
+            { label: "Match each collected record to an ATT&CK technique", done: collectedIds().length > 0 && collectedIds().every(id => state.attackTags[id]), page: "evidence", target: "[data-tag-evidence]" },
+            { label: "Give your verdict on the five hypotheses", done: Object.keys(lesson.hypotheses).every(id => state.hypothesisOverrides[id]), page: "hypotheses", target: "#hypothesisGrid" },
+            { label: "Decide on the other three alerts in the inbox", done: falseAlarmsDecided() === 3, page: "inbox", target: "#socInbox" },
             { label: "The Incident Commander decides on containment", done: p[2][2], owner: "Incident Commander" }
           ]
         },
@@ -2228,6 +2240,7 @@
       }
       if (action === "blockip") {
         state.commandDecision = "block source IP only";
+        noteMistake("command", "You blocked only one source address", "The flaw stayed open, so the attacker could come back from another address.");
         if (scenarioRuntime) scenarioRuntime.recordDefenderAction("block_ip", { ip: "198.51.100.24" }).forEach(applyRuntimeEvent);
         state.risk = clamp(state.risk - 6, 0, 100);
         state.attackerProgress = clamp(state.attackerProgress + 9, 0, 100);
@@ -2237,6 +2250,7 @@
       }
       if (action === "wait") {
         state.commandDecision = "continue monitoring";
+        noteMistake("command", "You kept monitoring without containing the attack", "The evidence already showed data being read, and waiting gave the attacker more time.");
         state.evidence = clamp(state.evidence + 4, 0, 100);
         state.risk = clamp(state.risk + 10, 0, 100);
         state.attackerProgress = clamp(state.attackerProgress + 14, 0, 100);
@@ -2308,6 +2322,7 @@
         const request = requestPortalIsolation();
         state.terminalLines.push(request ? `isolation takes the portal offline, so it needs the Incident Commander\nrequest ${request.id}: ${request.status}` : "isolation request refused: investigate the alert or collect evidence first");
       } else if (command.includes("snapshot")) {
+        if (state.snapshotFirst === null) state.snapshotFirst = !state.appliedRecs.contain && state.containmentTime === null;
         state.terminalLines.push("DB audit snapshot acquired\ncalculating SHA-256 with browser crypto... source=db-prod-01 collector=SOC");
         collectEvidence("E-005");
         state.evidence = clamp(state.evidence + 14, 0, 100);
@@ -2332,7 +2347,7 @@
           ["Application trace", state.appsecTraceInspected, "req.query.id → query string → db.query()"],
           ["Generated SQL", state.appsecRootCauseConfirmed, "SELECT name, email FROM customers WHERE id=12 UNION SELECT email,password_hash FROM users--"],
           ["Code diff", state.appsecPatchApplied, "PATCH-204 replaces concatenation with bound parameter."],
-          ["Regression results", state.patchTested, "Normal lookup, invalid ID, and SQLi payload tests passed."]
+          ["Regression results", state.patchTested, "All four tests passed. The injected request no longer returns data."]
         ], {
           intro: "The chain runs from the HTTP payload through the code and the SQL it built to the fix and its tests. Each link fills in as you work through the remediation steps.",
           links: [["appsec", "Open remediation workflow"], ["reportbuilder", "Open remediation report"]],
@@ -2397,6 +2412,9 @@
           <h3>${row.id} ${row.source} evidence</h3>
           <p>${escapeHtml(state.evidenceNotes[row.id] || row.details)}</p>
           <p class="case-item-meta">${row.confidence} confidence, integrity ${escapeHtml(String(record?.integrity || "PENDING").toLowerCase())}, marked ${escapeHtml(String(record?.status || "Relevant").toLowerCase())}</p>
+          <label class="field case-technique">ATT&amp;CK technique
+            <select data-tag-evidence="${row.id}"><option value="" disabled ${state.attackTags[row.id] ? "" : "selected"}>Choose a technique</option>${lesson.techniques.map(([id]) => `<option value="${id}" ${state.attackTags[row.id] === id ? "selected" : ""}>${escapeHtml(techniqueName(id))}</option>`).join("")}</select>
+          </label>
           <div class="actions">
             <button class="btn" type="button" data-view-evidence="${row.id}">View</button>
             <button class="btn" type="button" data-note-evidence="${row.id}">Add note</button>
@@ -2416,6 +2434,14 @@
           </details>
         </article>`;
       }).join("") : `<p class="empty">Nothing collected yet. Open Log events, pick one, and add it to the case.</p>`)) return;
+      els.collectedEvidenceList.querySelectorAll("[data-tag-evidence]").forEach(select => select.addEventListener("change", () => {
+        const id = select.dataset.tagEvidence;
+        state.attackTags[id] = select.value;
+        logAction(`${id} matched to ${techniqueName(select.value)}`);
+        renderEvidenceGame();
+        renderObjective();
+        els.collectedEvidenceList.querySelector(`[data-tag-evidence="${id}"]`)?.focus();
+      }));
       els.collectedEvidenceList.querySelectorAll("[data-view-evidence]").forEach(button => button.addEventListener("click", () => inspectEvidenceRow(button.dataset.viewEvidence)));
       els.collectedEvidenceList.querySelectorAll("[data-note-evidence]").forEach(button => button.addEventListener("click", () => {
         state.evidenceNotes[button.dataset.noteEvidence] = "Analyst note: related to SQLi incident timeline and preserved for final report.";
@@ -2665,10 +2691,14 @@
         state.inboxStatuses[alert.id] = "DISMISSED";
         logAction(`Dismissed SOC alert: ${alert.title}`);
         toast(alert.real ? "Risky dismissal" : "False positive dismissed", alert.real ? "Real incident dismissed. Attacker progress +15%." : "Queue cleaned.", alert.real ? "bad" : "good");
-        if (alert.real) state.attackerProgress = clamp(state.attackerProgress + 15, 0, 100);
+        if (alert.real) {
+          state.attackerProgress = clamp(state.attackerProgress + 15, 0, 100);
+          noteMistake("dismissed", "You dismissed the SQL injection alert", "The payload in the request and the unusual response size showed a real attack.");
+        }
       }
       if (action === "escalate") {
         if (alert.real && !socScoped()) {
+          noteMistake("escalate", "You escalated before the evidence was ready", "The Incident Commander needs the HTTP, WAF and database records to decide on containment.");
           toast("Escalation blocked", "Collect HTTP, WAF, and DB evidence before handing off to Commander.", "bad");
           showPage("evidence");
           state.highlightEvidenceId = state.collectedEvidence["E-003"] ? state.collectedEvidence["E-004"] ? "E-005" : "E-004" : "E-003";
@@ -2680,6 +2710,7 @@
           return;
         }
         state.inboxStatuses[alert.id] = "ESCALATED";
+        if (!alert.real) noteMistake("falseAlarm", `You escalated a false alarm: ${alert.title}`, lesson.falseAlarms[alert.id] || "The alert details explain the activity.");
         if (alert.real && state.incidentClock.escalatedAt === null) state.incidentClock.escalatedAt = state.elapsedSeconds;
         if (alert.real) updateHandoff("commander", `SOC escalation: confidence ${Math.round(commanderConfidence())}% | 247 records potentially accessed.`);
         state.approvals.push({ id: `APR-${String(42 + state.approvals.length).padStart(4, "0")}`, type: `${alert.title} escalation`, status: "pending", elapsed: 0, needsInfo: false, requester: state.user ? state.user.name : state.role, owner: "Incident Commander", escalation: alert.id, evidenceAttached: alert.real, evidenceAtRequest: state.evidence, reason: alert.detail });
@@ -2730,7 +2761,7 @@
       renderFigures(els.appsecMetrics, [
         ["Exploitability", state.appsecExploitReproduced ? "CONFIRMED" : "HIGH"],
         ["Patch", state.appsecPatchApplied ? "READY" : "NOT STARTED"],
-        ["Tests", state.patchTested ? "3 / 3 PASSED" : "0 / 3"],
+        ["Tests", state.patchTested ? "4 / 4 PASSED" : "0 / 4"],
         ["Residual risk", residualRisk],
         ["Vulnerability", "SQL Injection"],
         ["Endpoint", "/customers"],
@@ -2768,7 +2799,7 @@
         ["SOC finding", "Suspected SQL injection on <code>/customers?id=</code>"],
         ["Root cause", state.appsecRootCauseConfirmed ? "Confirmed in customerController.js:43" : "Needs a code trace"],
         ["Patch", state.appsecPatchApplied ? "PATCH-204 ready" : "Not built"],
-        ["Tests", state.patchTested ? "3 of 3 passed" : "Not run"],
+        ["Tests", state.patchTested ? "4 of 4 passed" : "Not run"],
         ["Deployment", approval]
       ]));
 
@@ -2813,9 +2844,9 @@
       els.runExploitBtn.disabled = !accepted || state.appsecExploitReproduced;
       setText(els.runExploitBtn, state.appsecExploitReproduced ? "Exploit reproduced" : "Run safely");
       els.inspectCodeBtn.disabled = !accepted;
-      els.confirmRootCauseBtn.disabled = !accepted || !state.appsecTraceInspected || state.appsecRootCauseConfirmed;
+      els.confirmRootCauseBtn.disabled = !accepted || !state.appsecTraceInspected || !state.rootCauseLine || state.appsecRootCauseConfirmed;
       setText(els.confirmRootCauseBtn, state.appsecRootCauseConfirmed ? "Root cause confirmed" : "Confirm root cause");
-      els.applyPatchBtn.disabled = !state.appsecRootCauseConfirmed || state.appsecPatchApplied;
+      els.applyPatchBtn.disabled = !state.appsecRootCauseConfirmed || !state.appsecSelectedPatch || state.appsecPatchApplied;
       setText(els.applyPatchBtn, state.appsecPatchApplied ? "PATCH-204 applied" : "Apply selected patch");
       els.testPatchBtn.disabled = !state.appsecPatchApplied || state.patchTested;
       setText(els.testPatchBtn, state.patchTested ? "Tests passed" : "Run test suite");
@@ -2858,19 +2889,27 @@ Patch: parameterized query with bound id parameter.` :
 46 |   return res.json(rows);
 47 | }
 
-${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query()\nWarning: user-controlled input reaches SQL execution." : "Select Inspect code to trace user input to SQL execution."}${state.appsecRootCauseConfirmed ? "\nRoot cause confirmed: dynamic SQL construction without parameterization." : ""}`);
+${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()\nThe value from the request ends up inside the SQL that runs." : "Select Inspect code to trace user input to SQL execution."}${state.appsecRootCauseConfirmed ? "\nRoot cause confirmed: dynamic SQL construction without parameterization." : ""}`);
 
-      const patches = [
-        ["validation", "Input validation only", "Rejects non-numeric IDs. The root cause may remain in other paths."],
-        ["parameterized", "Parameterized query", "Binds user input as a parameter before the SQL runs."],
-        ["waf", "Block payload pattern", "Blocks this payload at the edge. The code stays exploitable."]
-      ];
-      if (setHTML(els.patchBuilder, patches.map(([id, label, note]) => `<button class="option ${state.appsecSelectedPatch === id ? "selected" : ""}" type="button" data-appsec-patch="${id}" aria-pressed="${state.appsecSelectedPatch === id}" ${state.appsecPatchApplied ? "disabled" : ""}><strong>${label}</strong><span>${note}</span></button>`).join(""))) {
+      const confirmed = state.appsecRootCauseConfirmed;
+      const pickedLine = confirmed ? lesson.rootCause.right : state.rootCauseLine;
+      if (setHTML($("rootCauseOptions"), state.appsecTraceInspected ? lesson.rootCause.options.map(([id, label, code]) => `<button class="option ${pickedLine === id ? "selected" : ""}" type="button" data-root-line="${id}" aria-pressed="${pickedLine === id}" ${confirmed ? "disabled" : ""}><strong>${label}</strong><span><code>${escapeHtml(code)}</code></span></button>`).join("") : "")) {
+        $("rootCauseOptions").querySelectorAll("[data-root-line]").forEach(button => button.addEventListener("click", () => {
+          state.rootCauseLine = button.dataset.rootLine;
+          setHTML($("rootCauseFeedback"), "");
+          renderAppSec();
+          renderObjective();
+          $("rootCauseOptions").querySelector(`[data-root-line="${state.rootCauseLine}"]`).focus();
+        }));
+      }
+      $("rootCauseQuestion").hidden = !state.appsecTraceInspected;
+
+      if (setHTML(els.patchBuilder, lesson.patches.options.map(([id, label, note]) => `<button class="option ${state.appsecSelectedPatch === id ? "selected" : ""}" type="button" data-appsec-patch="${id}" aria-pressed="${state.appsecSelectedPatch === id}" ${state.appsecPatchApplied ? "disabled" : ""}><strong>${label}</strong><span>${note}</span></button>`).join(""))) {
         els.patchBuilder.querySelectorAll("[data-appsec-patch]").forEach(button => button.addEventListener("click", () => {
           state.appsecSelectedPatch = button.dataset.appsecPatch;
-          if (state.appsecSelectedPatch === "waf") toast("Compensating control only", "Root cause remains exploitable until the code uses parameterization.", "bad");
-          if (state.appsecSelectedPatch === "validation") toast("Partial mitigation", "Validation helps, but parameterization is still required.", "bad");
+          setHTML($("patchFeedback"), "");
           renderAppSec();
+          renderObjective();
           const selected = els.patchBuilder.querySelector(`[data-appsec-patch="${state.appsecSelectedPatch}"]`);
           if (selected) selected.focus();
         }));
@@ -2880,7 +2919,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         .map(label => `<div class="ready-row ${state.patchTested ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span>${label}</span>${rowValue(state.patchTested ? "Passed" : "Not run")}</div>`).join(""));
       setHTML(els.deploymentPackage, `${state.patchDeployed ? `<div class="success-banner"><strong>Remediation complete</strong><span>The exploit no longer works, normal traffic is preserved, and residual risk is very low.</span></div>` : ""}
         <dl class="kv">${kvRows([
-          ["Patch", "PATCH-204, parameterized query"],
+          ["Patch", state.appsecPatchApplied ? "PATCH-204, parameterized query" : "Not built"],
           ["Endpoint", "<code>/customers</code>"],
           ["Tests", state.patchTested ? "Passed" : "Not run"],
           ["Residual risk", residualRisk],
@@ -2899,7 +2938,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       const locked = "This opens once you accept the handoff.";
       return [
         { view: "handoff", label: "Handoff", done: accepted, open: true },
-        { view: "data", label: "Data types", done: legalClassCount() >= 3, open: accepted, locked },
+        { view: "data", label: "Data types", done: legalClassCount() >= 2, open: accepted, locked },
         { view: "exposure", label: "Exposure", done: Boolean(state.legalExposureSaved), open: accepted, locked },
         { view: "decision", label: "Decision", done: Boolean(state.legalDecisionRecorded), open: Boolean(state.legalExposureSaved), locked: "Save the exposure assessment first. The decision rests on it." },
         { view: "record", label: "Notices and record", done: Boolean(state.legalDecisionRecorded) && Object.keys(state.legalComms).length >= 2, open: accepted, locked }
@@ -2913,13 +2952,13 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       const classCount = legalClassCount();
       const breachConfirmed = state.legalBreachStatus === "CONFIRMED";
       if (breachConfirmed && state.legalClockStartedAt === null) state.legalClockStartedAt = state.elapsedSeconds;
-      const reviewComplete = state.legalDecisionRecorded && Object.keys(state.legalComms).length >= 2 && classCount >= 3;
+      const reviewComplete = state.legalDecisionRecorded && Object.keys(state.legalComms).length >= 2;
       const remaining = state.legalClockStartedAt === null ? null : Math.max(0, 72 * 3600 - (state.elapsedSeconds - state.legalClockStartedAt));
       const pad = value => String(value).padStart(2, "0");
       const clock = remaining === null ? "Not started" : reviewComplete ? "Completed" : `${pad(Math.floor(remaining / 3600))}:${pad(Math.floor((remaining % 3600) / 60))}:${pad(remaining % 60)} left`;
-      const personalData = classCount >= 3 ? "CONFIRMED" : classCount > 0 ? "POSSIBLE" : "UNKNOWN";
-      const subjects = state.legalExposureSaved || classCount >= 4 ? "247 confirmed" : classCount >= 2 ? "About 124" : "Unknown";
-      const threshold = state.legalDecisionRecorded ? "Met" : state.legalExposureSaved || classCount >= 3 ? "Likely met" : "Not yet met";
+      const personalData = state.legalExposureSaved ? "CONFIRMED" : classCount > 0 ? "UNDER REVIEW" : "UNKNOWN";
+      const subjects = state.legalExposureSaved ? "247 confirmed" : "Unknown";
+      const threshold = state.legalDecisionRecorded ? "Met" : "Your decision";
       setText(els.regClock, clock);
       els.regClock.classList.toggle("active-clock", remaining !== null && !reviewComplete);
       renderFigures(els.complianceMetrics, [
@@ -2929,7 +2968,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         ["Regulatory clock", clock.replace(" left", "")],
         ["Records accessed", state.recordsExposed === null ? "UNCONFIRMED" : state.recordsExposed.toLocaleString()],
         ["Authority notification", state.legalAuthorityNotification],
-        ["Evidence", state.legalDecisionRecorded ? "SUFFICIENT" : state.legalExposureSaved || classCount >= 3 ? "PARTIAL" : "LOW"],
+        ["Evidence", state.legalDecisionRecorded ? "SUFFICIENT" : state.legalExposureSaved ? "PARTIAL" : "LOW"],
         ["Communications", Object.keys(state.legalComms).length >= 2 ? "REVIEWED" : state.legalComms.support ? "APPROVED" : "NOT APPROVED"]
       ]);
 
@@ -2968,56 +3007,67 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       els.acceptLegalHandoffBtn.disabled = accepted;
       setText(els.acceptLegalHandoffBtn, accepted ? "Legal handoff accepted" : "Accept legal handoff");
 
-      const classes = [
-        ["name", "Name", true, "Confirmed"],
-        ["email", "Email", true, "Confirmed"],
-        ["phone", "Phone number", true, "Possible"],
-        ["password", "Password hash", true, "Confirmed"],
-        ["payment", "Payment data", false, "Not evidenced"],
-        ["auth", "Authentication data", false, "Not evidenced"],
-        ["special", "Special-category data", false, "Not evidenced"]
-      ];
-      if (setHTML(els.dataClassificationGrid, classes.map(([id, label, evidenced, status]) => {
+      const classes = [["name", "Name"], ["email", "Email"], ["phone", "Phone number"], ["password", "Password hash"], ["payment", "Payment data"], ["auth", "Session tokens and MFA secrets"], ["special", "Health, religion or similar data"]];
+      if (setHTML(els.dataClassificationGrid, classes.map(([id, label]) => {
         const selected = Boolean(state.legalDataClasses[id]);
-        return `<button class="check" type="button" data-data-class="${id}" aria-pressed="${selected}"><span class="check-mark" aria-hidden="true"></span><b>${label}</b>${selected ? `<span class="state ${evidenced ? "is-good" : "is-warn"}">${status}</span>` : ""}</button>`;
+        return `<button class="check" type="button" data-data-class="${id}" aria-pressed="${selected}" ${state.legalExposureSaved ? "disabled" : ""}><span class="check-mark" aria-hidden="true"></span><b>${label}</b>${selected && state.legalExposureSaved ? `<span class="state is-good">Supported</span>` : ""}</button>`;
       }).join(""))) {
         els.dataClassificationGrid.querySelectorAll("[data-data-class]").forEach(button => button.addEventListener("click", () => {
           const id = button.dataset.dataClass;
           state.legalDataClasses[id] = !state.legalDataClasses[id];
-          const meta = classes.find(item => item[0] === id);
-          state.score += meta?.[2] ? 3 : -2;
-          if (!meta?.[2] && state.legalDataClasses[id]) toast("Not evidenced yet", `${meta[1]} is not supported by current evidence.`, "bad");
+          setHTML($("exposureFeedback"), "");
           renderLegal();
           renderPhases();
+          renderObjective();
           renderReportBuilder();
           els.dataClassificationGrid.querySelector(`[data-data-class="${id}"]`).focus();
         }));
       }
 
       setHTML(els.exposureAssessment, `<dl class="kv">${kvRows([
-        ["Was personal data accessed?", state.legalExposureSaved ? "Likely" : calm(personalData)],
+        ["Was personal data accessed?", state.legalExposureSaved ? "Yes" : calm(personalData)],
         ["Did data leave the company?", "Not established"],
         ["Approximate people affected", subjects],
         ["Notification threshold", threshold],
-        ["Risk to individuals", state.legalRiskLevel === "PENDING" ? classCount >= 3 ? "Likely moderate" : "Pending review" : calm(state.legalRiskLevel)]
+        ["Risk to individuals", state.legalRiskLevel === "PENDING" ? "Pending review" : calm(state.legalRiskLevel)]
       ])}</dl>`);
       els.saveExposureBtn.disabled = !accepted || state.legalExposureSaved;
       setText(els.saveExposureBtn, state.legalExposureSaved ? "Assessment saved" : "Save assessment");
 
       setHTML(els.notificationDecision, `<dl class="kv">${kvRows([
-        ["Evidence sufficiency", `${state.legalDecisionRecorded ? 88 : state.legalExposureSaved ? 65 : classCount ? 42 : 18}%`],
-        ["Notification threshold", threshold],
         ["Personal data breach", calm(state.legalBreachStatus)],
         ["Risk to rights and freedoms", calm(state.legalRiskLevel)],
         ["Notify the authority", calm(state.legalAuthorityNotification)],
         ["Notify affected people", calm(state.legalSubjectNotification)]
       ])}</dl>`);
+      const decided = state.legalDecisionRecorded;
+      const questions = Object.entries(lesson.breachQuestions).map(([id, question]) => `<h4 id="legalQ-${id}">${question.title}</h4>
+        <div class="option-list is-stacked" role="group" aria-labelledby="legalQ-${id}">${question.options.map(([value, label]) => `<button class="option ${state.legalAnswers[id] === value ? "selected" : ""}" type="button" data-legal-question="${id}" data-value="${value}" aria-pressed="${state.legalAnswers[id] === value}" ${decided ? "disabled" : ""}><strong>${label}</strong></button>`).join("")}</div>`).join("");
+      const cites = evidenceGameRows.filter(row => state.collectedEvidence[row.id]).map(row => `<button class="check" type="button" data-legal-cite="${row.id}" aria-pressed="${Boolean(state.legalCites[row.id])}" ${decided ? "disabled" : ""}><span class="check-mark" aria-hidden="true"></span><b>${row.id} ${row.source}</b><span>${escapeHtml(row.text)}</span></button>`).join("");
+      if (setHTML($("legalQuestions"), `${questions}<h4 id="legalCiteTitle">Which records prove it?</h4><div class="check-list" role="group" aria-labelledby="legalCiteTitle">${cites || `<p class="empty">The SOC Analyst has not collected any records yet.</p>`}</div>`)) {
+        const redraw = selector => {
+          setHTML(els.legalDecision, "");
+          renderLegal();
+          renderObjective();
+          $("legalQuestions").querySelector(selector).focus();
+        };
+        $("legalQuestions").querySelectorAll("[data-legal-question]").forEach(button => button.addEventListener("click", () => {
+          const { legalQuestion, value } = button.dataset;
+          state.legalAnswers[legalQuestion] = value;
+          redraw(`[data-legal-question="${legalQuestion}"][data-value="${value}"]`);
+        }));
+        $("legalQuestions").querySelectorAll("[data-legal-cite]").forEach(button => button.addEventListener("click", () => {
+          const id = button.dataset.legalCite;
+          state.legalCites[id] = !state.legalCites[id];
+          redraw(`[data-legal-cite="${id}"]`);
+        }));
+      }
       els.recordLegalDecisionBtn.disabled = !state.legalExposureSaved || state.legalDecisionRecorded;
       setText(els.recordLegalDecisionBtn, state.legalDecisionRecorded ? "Decision recorded" : "Record legal decision");
 
       const row = (label, done, value = "") => `<div class="ready-row ${done ? "done" : ""}"><span class="row-mark" aria-hidden="true"></span><span class="row-label">${label}</span>${value ? rowValue(value) : ""}</div>`;
       setHTML(els.legalFacts, [
-        ["Personal data classified", classCount >= 3],
+        ["Personal data classified", state.legalExposureSaved],
         ["Exposure assessment saved", state.legalExposureSaved],
         ["Regulatory clock started", state.legalClockStartedAt !== null],
         ["Legal decision recorded", state.legalDecisionRecorded],
@@ -3331,15 +3381,15 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       if (state.role === "AppSec Engineer") {
         const appsecConfidence = clamp(45 + (state.appsecExploitReproduced ? 18 : 0) + (state.appsecTraceInspected ? 14 : 0) + (state.appsecRootCauseConfirmed ? 16 : 0) + (state.patchTested ? 12 : 0), 35, 94);
         if (type === "why") {
-          return `AI APPSEC ASSISTANT\n\nSuspected root cause: dynamic SQL query construction\nConfidence: ${appsecConfidence}%\nRelevant code: customerController.js:43\n\nWhy this matters:\n- req.query.id is user-controlled input.\n- The value is concatenated into a SQL string.\n- db.query() executes the constructed SQL.\n\nRecommended remediation: parameterized query with bound id parameter.`;
+          return `AI APPSEC ASSISTANT\n\nRelevant code: customerController.js, lines 41 to 45\nConfidence: ${appsecConfidence}%\n\nQuestions to ask of each line:\n- Does it read input that a user controls?\n- Does it decide what the SQL text says?\n- Does it only run what it is given?\n\n${state.appsecRootCauseConfirmed ? "Root cause confirmed: line 43 joins user input into the SQL text." : "The line that decides the SQL text is the one to fix."}`;
         }
         if (type === "missing" || type === "tests") {
-          return `SECURITY TEST PLAN\n\nRequired tests before deployment:\n1. Normal customer lookup returns the same authorized record.\n2. Invalid ID is rejected safely.\n3. SQL injection payload is blocked by parameterization.\n4. Authorization behavior is preserved for customer records.\n\nCurrent status: ${state.patchTested ? "3/3 security regression tests passed." : "tests not complete."}`;
+          return `SECURITY TEST PLAN\n\nRequired tests before deployment:\n1. Normal customer lookup returns the same authorized record.\n2. Invalid ID is rejected safely.\n3. SQL injection payload returns no data.\n4. Authorization behavior is preserved for customer records.\n\nCurrent status: ${state.patchTested ? "4/4 security regression tests passed." : "tests not complete."}`;
         }
         if (type === "challenge") {
-          return `CHALLENGE PATCH\n\nThe parameterized query prevents SQL injection, but verify two things before deployment:\n- Does the endpoint still enforce customer authorization, or can one user request another user's ID?\n- Did the patch preserve normal lookup behavior and error handling?\n\nA WAF rule only contains the attack. The root cause stays in the code until the patch ships.`;
+          return `CHALLENGE PATCH\n\nBefore deployment, verify two things:\n- Does the endpoint still enforce customer authorization, or can one user request another user's ID?\n- Did the patch preserve normal lookup behavior and error handling?\n\nA WAF rule only contains the attack. The root cause stays in the code until the patch ships.`;
         }
-        return `AI APPSEC ASSISTANT\n\nFinding: suspected SQL injection in /customers?id=\nConfidence: ${appsecConfidence}%\n\nRecommended workflow:\n- Accept SOC handoff.\n- Reproduce exploit safely in lab.\n- Trace req.query.id to db.query().\n- Confirm dynamic SQL root cause.\n- Apply parameterized query patch.\n- Run security regression tests.\n- Request Incident Commander deployment approval.`;
+        return `AI APPSEC ASSISTANT\n\nFinding: suspected SQL injection in /customers?id=\nConfidence: ${appsecConfidence}%\n\nRecommended workflow:\n- Accept SOC handoff.\n- Reproduce exploit safely in lab.\n- Trace req.query.id to db.query().\n- Confirm the line that causes the flaw.\n- Choose and apply a fix.\n- Run security regression tests.\n- Request Incident Commander deployment approval.`;
       }
       if (state.role === "Legal/Compliance") {
         const selectedClasses = Object.keys(state.legalDataClasses).filter(key => state.legalDataClasses[key]);
@@ -3392,7 +3442,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         ["isolate", "Review decision", "Full portal isolation: highest security, highest customer impact."]
       ] : state.role === "AppSec Engineer" ? [
         ["appsec-why", "Explain root cause", "Trace user input from req.query.id to SQL execution."],
-        ["appsec-patch", "Suggest patch", "Use a parameterized query instead of dynamic SQL concatenation."],
+        ["appsec-patch", "Compare the fixes", "For each fix, ask if the user's input could still change the SQL."],
         ["appsec-test", "Generate security test", "Validate normal lookup, invalid input, and SQLi payload behavior."]
       ] : state.role === "Legal/Compliance" ? [
         ["legal-why", "Explain notification threshold", "Clarify when notification may be required."],
@@ -3422,10 +3472,8 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
           if (state.role === "AppSec Engineer") {
             if (id === "appsec-why") return renderAI("why");
             if (id === "appsec-patch") {
-              state.appsecSelectedPatch = "parameterized";
               showPage("appsec");
-              renderAppSec();
-              return toast("Patch suggested", "Parameterized query selected in Patch Builder.");
+              return window.PageViews.show("appsec", "patch");
             }
             return renderAI("tests");
           }
@@ -3661,7 +3709,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         ],
         "Legal/Compliance": () => [
           ["Accept legal handoff", state.legalHandoffAccepted],
-          ["Classify affected data", legalClassCount() >= 3],
+          ["Classify affected data", legalClassCount() >= 2],
           ["Assess data exposure", state.legalExposureSaved],
           ["Determine notification obligations", state.legalDecisionRecorded],
           ["Start regulatory clock", state.legalClockStartedAt !== null],
@@ -3723,7 +3771,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         const appsecEvidence = {
           "Code": {
             explain: "Source-level evidence for the vulnerable endpoint and the remediation target.",
-            log: state.appsecTraceInspected ? "controllers/customerController.js:43 concatenates req.query.id into SQL before db.query()." : "Code trace not inspected yet. Open AppSec Workspace and click Inspect code."
+            log: state.appsecTraceInspected ? state.appsecRootCauseConfirmed ? "controllers/customerController.js:43 joins req.query.id into the SQL before db.query()." : "The value of req.query.id ends up in the SQL that db.query() runs. The line that causes it is not confirmed yet." : "Code trace not inspected yet. Open AppSec Workspace and click Inspect code."
           },
           "App Trace": {
             explain: "Application request flow from HTTP parameter to database execution.",
@@ -3735,7 +3783,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
           },
           "Patch Evidence": {
             explain: "Patch diff and regression-test proof for remediation.",
-            log: state.appsecPatchApplied ? `PATCH-204 replaces dynamic SQL with parameterized query. Regression: ${state.patchTested ? "3/3 passed." : "not run yet."}` : "No patch evidence yet. Confirm root cause and apply parameterized query."
+            log: state.appsecPatchApplied ? `PATCH-204 replaces dynamic SQL with parameterized query. Regression: ${state.patchTested ? "4/4 passed." : "not run yet."}` : "No patch evidence yet. Confirm the root cause and apply a fix."
           }
         };
         const names = Object.keys(appsecEvidence);
@@ -3759,8 +3807,8 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
             log: "Incident: INC-2026-0812\nSystem: Customer Portal\nKnown: SQL injection suspected; customer records may have been accessed\nUnknown: final exfiltration proof and exact affected population"
           },
           "Personal Data": {
-            explain: "Potentially affected personal data categories and evidence posture.",
-            log: `Email: DB-8841 / Confirmed\nPassword hash: HTTP-8841 / Likely\nPhone: DB query / Possible\nPayment card: None / Not evidenced\nSelected classes: ${selectedClasses.length ? selectedClasses.join(", ") : "none"}`
+            explain: "What each record says about personal data. You decide which types it supports.",
+            log: `E-003 injected request: SELECT email, password_hash FROM users\nE-005 database audit: users table, 247 rows read\nE-008 support ticket: customers saw another customer's name and profile\nData inventory: customers table also holds phone numbers, no read recorded\nData inventory: no payment, health or religion data in this database\nIdentity logs: no session token or MFA secret read\nYou marked: ${selectedClasses.length ? selectedClasses.join(", ") : "none"}`
           },
           "Exposure": {
             explain: "Exposure and risk-to-individuals assessment.",
@@ -3849,6 +3897,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
           replies: rotate([{ label: goodReply, good: true }, { label: "Approve as written" }, { label: "Reject without rationale" }], index + 1),
           send(reply) {
             const good = Boolean(reply.good);
+            noteReply(id, good, from, reply.label);
             state.legalComms[id] = good ? status : "RISKY COMMUNICATION";
             state.score += good ? 6 : -5;
             state.risk = clamp(state.risk + (good ? -1 : 4), 0, 100);
@@ -3870,6 +3919,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
           question: "Choose your reply",
           replies: rotate(answers.map((label, at) => ({ label, good: at === right })), index),
           send(reply) {
+            noteReply(id, reply.good, from, reply.label);
             state.commandComms[id] = reply.label;
             state.score += reply.good ? 8 : -5;
             state.risk = clamp(state.risk + (reply.good ? -2 : 5), 0, 100);
@@ -4162,9 +4212,9 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         const sections = [
           ["vuln", "Vulnerability", "SQL Injection in customer portal endpoint."],
           ["component", "Affected component", "Customer Portal / GET /customers."],
-          ["root", "Root cause", "Unsanitized input concatenated into SQL query."],
+          ["root", "Root cause", "The line of code that lets the attack in."],
           ["repro", "Exploit reproduced", "Safe lab reproduction and response delta."],
-          ["fix", "Fix", "Parameterized query PATCH-204."],
+          ["fix", "Fix", "What PATCH-204 changes."],
           ["tests", "Security tests", "Regression result and authorization behavior."],
           ["deploy", "Deployment", "Commander approval status."],
           ["risk", "Residual risk", "Remaining risk after remediation."]
@@ -4175,7 +4225,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
             { label: "SOC handoff accepted", done: state.appsecHandoffAccepted, page: "appsec", view: "handoff", missing: "accept SOC handoff" },
             { label: "Exploit reproduced safely", done: state.appsecExploitReproduced, page: "appsec", view: "reproduce", missing: "run safe reproduction lab" },
             { label: "Root cause confirmed", done: state.appsecRootCauseConfirmed, page: "appsec", view: "inspect", missing: "confirm vulnerable code path" },
-            { label: "Patch created", done: state.appsecPatchApplied, page: "appsec", view: "patch", missing: "apply parameterized query patch" },
+            { label: "Patch created", done: state.appsecPatchApplied, page: "appsec", view: "patch", missing: "choose a fix and apply it" },
             { label: "Regression tests passed", done: state.patchTested, page: "appsec", view: "test", missing: "run security regression tests" },
             { label: "Deployment requested", done: state.appsecDeploymentRequested || state.patchDeployed, page: "appsec", view: "deploy", missing: "send deployment request" },
             { label: "Deployment approved", done: state.patchDeployed, owner: "Incident Commander", missing: "wait for Commander approval" }
@@ -4186,7 +4236,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
             ["Root cause", state.appsecRootCauseConfirmed ? "Unsanitized input concatenated into SQL query." : "Not confirmed yet."],
             ["Exploit reproduced", state.appsecExploitReproduced ? "Yes, safely reproduced in lab with DB anomaly." : "Not yet."],
             ["Fix", state.appsecPatchApplied ? "PATCH-204: parameterized query." : "No patch applied yet."],
-            ["Security tests", state.patchTested ? "3 of 3 passed." : "Not complete."],
+            ["Security tests", state.patchTested ? "4 of 4 passed." : "Not complete."],
             ["Deployment", state.patchDeployed ? "Approved" : state.appsecDeploymentRequested ? "Pending Incident Commander approval" : "Not requested"],
             ["Residual risk", residualRisk],
             ["Sections included", included(sections) || "None selected yet."]
@@ -4194,7 +4244,6 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         };
       }
       if (state.role === "Legal/Compliance") {
-        const classCount = legalClassCount();
         const classNames = Object.keys(state.legalDataClasses).filter(key => state.legalDataClasses[key]);
         return {
           title: "Breach Assessment Report", needed: 85, action: "Issue legal decision",
@@ -4211,19 +4260,19 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
           ],
           items: [
             { label: "Legal handoff accepted", done: state.legalHandoffAccepted, page: "legal", view: "handoff", missing: "accept legal handoff" },
-            { label: "Data categories classified", done: classCount >= 3, page: "legal", view: "data", missing: "classify personal data" },
+            { label: "Data categories classified", done: state.legalExposureSaved, page: "legal", view: "data", missing: "classify personal data" },
             { label: "Exposure assessment saved", done: state.legalExposureSaved, page: "legal", view: "exposure", missing: "save exposure assessment" },
             { label: "Notification decision recorded", done: state.legalDecisionRecorded, page: "legal", view: "decision", missing: "record regulatory decision" },
             { label: "Communication reviewed", done: Object.keys(state.legalComms).length >= 2, page: "comms", missing: "review communication drafts" },
-            { label: "Compliance evidence preserved", done: state.legalDecisionRecorded && classCount >= 3, page: "evidence", missing: "preserve compliance decision chain" }
+            { label: "Compliance evidence preserved", done: state.legalDecisionRecorded, page: "evidence", missing: "preserve compliance decision chain" }
           ],
           draft: () => [
             ["Incident classification", `Personal data breach, ${state.legalBreachStatus === "CONFIRMED" ? "confirmed" : "suspected and under assessment"}`],
             ["Awareness time", state.legalClockStartedAt === null ? "Not started" : incidentTime(state.legalClockStartedAt)],
             ["Affected system", "Customer portal"],
             ["Data categories", classNames.join(", ") || "Unknown"],
-            ["People affected", state.legalExposureSaved ? "247 confirmed" : classCount >= 4 ? "247 likely" : classCount >= 2 ? "124 estimated" : "Unknown"],
-            ["Notification threshold", state.legalDecisionRecorded ? "Met" : state.legalExposureSaved || classCount >= 3 ? "Likely met" : "Not yet met"],
+            ["People affected", state.legalExposureSaved ? "247 confirmed" : "Unknown"],
+            ["Notification threshold", state.legalDecisionRecorded ? "Met" : "Not decided"],
             ["Notification decision", `Authority: ${calm(state.legalAuthorityNotification).toLowerCase()}. Affected people: ${calm(state.legalSubjectNotification).toLowerCase()}.`],
             ["Decision rationale", state.legalRationale ? escapeHtml(state.legalRationale) : "No rationale recorded yet."],
             ["Technical appendix", "HTTP payload, WAF alert, DB audit and IAM events from SOC. Supporting material, not a legal conclusion."]
@@ -4380,7 +4429,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
           <strong>Root cause:</strong> ${state.appsecRootCauseConfirmed ? "Unsanitized input concatenated into SQL query." : "Not confirmed yet."}<br>
           <strong>Exploit reproduced:</strong> ${state.appsecExploitReproduced ? "Yes" : "No"}<br>
           <strong>Fix:</strong> ${state.appsecPatchApplied ? "PATCH-204 parameterized query" : "Not applied"}<br>
-          <strong>Security tests:</strong> ${state.patchTested ? "3/3 passed" : "Not complete"}<br>
+          <strong>Security tests:</strong> ${state.patchTested ? "4/4 passed" : "Not complete"}<br>
           <strong>Deployment:</strong> ${state.patchDeployed ? "Approved" : state.appsecDeploymentRequested ? "Pending Commander approval" : "Not requested"}<br>
           <strong>Residual risk:</strong> ${appsecResidualRisk}</p>` : ""}
           ${state.role === "Legal/Compliance" ? `<h4>Compliance package</h4>
@@ -4444,7 +4493,8 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       approvals: "approvals",
       comms: "comms",
       ai: "copilot",
-      reportbuilder: "report"
+      reportbuilder: "report",
+      realcase: "real-case"
     };
     const SLUG_PAGES = Object.fromEntries(Object.entries(PAGE_SLUGS).map(([page, slug]) => [slug, page]));
     let restoringFromHistory = false;
@@ -4513,6 +4563,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       if (els.inboxIntro) els.inboxIntro.textContent = state.role === "Incident Commander" ? "Risk-coded team briefings from SOC, DB, AppSec, Support, and stakeholders. Open each update to acknowledge, request more detail, or assign owners." : "Risk-coded alert queue. Open high-risk items first, investigate supporting signals, and dismiss false positives only when evidence supports it.";
       if (els.evidenceGameTitle) els.evidenceGameTitle.textContent = state.role === "AppSec Engineer" ? "AppSec Evidence Chain" : "Evidence Collection Game";
       if (els.evidenceGameTitle && state.role === "Legal/Compliance") els.evidenceGameTitle.textContent = "Compliance Decision Chain";
+      $("caseLead").hidden = state.role === "AppSec Engineer" || state.role === "Legal/Compliance";
       const evidenceTabs = state.role === "AppSec Engineer" ? ["Technical chain", "Proven so far"] : state.role === "Legal/Compliance" ? ["Decision chain", "Recorded so far"] : ["Log events", "Case file"];
       window.PageViews.mark("evidence", "events", { label: evidenceTabs[0] });
       window.PageViews.mark("evidence", "case", { label: evidenceTabs[1] });
@@ -4548,6 +4599,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         renderEvidenceGame();
       }
       if (page === "reportbuilder") renderReportBuilder();
+      if (page === "realcase") setHTML($("realCase"), realCaseHTML());
       if (page === "ai") renderAI("next");
       if (page === "warroom" && state.role === "Incident Commander") renderCommanderWarRoom();
       if (page === "warroom" && state.role === "AppSec Engineer") renderAppSec();
@@ -4682,14 +4734,12 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       }
     }
 
-    function grade() {
-      if (state.score >= 95 && state.risk <= 25 && state.evidence >= 55) {
-        return ["Incident contained", "You handled the CTF finding like a real incident: escalation, evidence, scope, containment, reporting, and durable fixes."];
-      }
-      if (state.score >= 45 && state.risk <= 55) {
-        return ["Partial containment", "You controlled the incident, but some decisions increased risk, cost, or uncertainty."];
-      }
-      return ["Major incident", "Weak decisions turned the technical exploit into a larger business, legal, and recovery problem."];
+    // One line about the student's own work; how the incident stands is worked out in buildReport.
+    function grade(score) {
+      if (state.incidentClock.closedAt === null) return "The incident is still open, so this score changes as you work.";
+      if (score >= 80) return "You did your role's work well. The debrief compares your conclusions with what really happened.";
+      if (score >= 55) return "You got the main work done. The lowest scores below show what to practise next.";
+      return "Much of your role's work is missing or took several tries. Start with the lowest scores below.";
     }
 
     function incidentJourneyItems() {
@@ -4714,25 +4764,17 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
 
     // Everything the final report shows, as plain data, so a finished report can be saved with the account.
     function buildReport() {
-      const [title, text] = grade();
       const journey = incidentJourneyItems();
-      const falsePositives = state.inboxStatuses.travel === "DISMISSED" || state.inboxStatuses.powershell === "DISMISSED" ? 85 : 68;
-      const skills = [
-        ["Detection", clamp(95 - state.attackerProgress * .25, 0, 100)],
-        ["Investigation", clamp(state.evidence + Object.keys(state.collectedEvidence).length * 6, 0, 100)],
-        ["Evidence preservation", clamp(state.evidence + (state.terminalLines.some(line => line.includes("snapshot")) ? 15 : 0), 0, 100)],
-        ["Containment", clamp(100 - state.risk, 0, 100)],
-        ["Communication", clamp(Object.keys(state.answeredMessages).length * 22 + (state.approvals.length ? 10 : 0), 0, 100)],
-        ["Recovery", clamp(state.patchDeployed ? 88 : state.patchTested ? 65 : 35, 0, 100)],
-        ["Reporting", clamp(Object.keys(state.selectedEvidence).length * 12 + state.evidence * .45, 0, 100)]
-      ];
+      const skills = roleSkills();
+      const score = Math.round(skills.reduce((sum, item) => sum + item[1], 0) / skills.length);
       const clock = state.incidentClock;
       return {
         role: state.role,
-        text,
-        status: journey.every(item => item[1]) ? "Closed" : title !== "Major incident" && (state.risk <= 35 || state.patchDeployed) ? "Resolved, follow-up work still open" : title,
-        score: Math.round(skills.reduce((sum, item) => sum + item[1], 0) / skills.length),
-        skills: [...skills, ["False-positive handling", falsePositives]],
+        text: grade(score),
+        status: clock.closedAt !== null || journey.every(item => item[1]) ? "Closed" : state.risk <= 35 || state.patchDeployed ? "Resolved, follow-up work still open" : state.risk <= 55 ? "Partial containment" : "Major incident",
+        score,
+        skills,
+        debrief: clock.closedAt === null ? null : buildDebrief(),
         risk: state.risk,
         evidence: state.evidence,
         records: state.recordsExposed,
@@ -4760,9 +4802,9 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       const journeyDone = journey.filter(item => item[1]).length;
       const kv = rows => `<dl class="kv is-prose">${rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>`;
       const steps = items => `<ol class="report-steps">${items.map(item => `<li>${item}</li>`).join("")}</ol>`;
-      const bar = ([label, value]) => {
+      const bar = ([label, value, why]) => {
         const [tone, word] = value >= 75 ? ["good", "Strong"] : value >= 60 ? ["fair", "Fair"] : ["weak", "Needs work"];
-        return `<li class="score-row is-${tone}"><span class="score-name">${label}</span><span class="score-bar" aria-hidden="true"><span style="width:${Math.round(value)}%"></span></span><b>${Math.round(value)}</b><span class="score-word">${word}</span></li>`;
+        return `<li class="score-row is-${tone}"><span class="score-name">${label}${why ? `<span class="score-why">${why}</span>` : ""}</span><span class="score-bar" aria-hidden="true"><span style="width:${Math.round(value)}%"></span></span><b>${Math.round(value)}</b><span class="score-word">${word}</span></li>`;
       };
       // One clock row: when it happened and, if detection was recorded, how long that was after it.
       const known = value => value !== null && value !== undefined;
@@ -4790,6 +4832,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         </dl>
         <div class="view-tabs" data-view-tabs="final" aria-label="Final report sections">
           <button data-view-tab="score">Score</button>
+          <button data-view-tab="debrief">Debrief</button>
           <button data-view-tab="decisions">Your decisions</button>
           <button data-view-tab="timeline">Timeline</button>
           <button data-view-tab="record">Incident record</button>
@@ -4798,8 +4841,9 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         </div>
         <div data-pane="final:score">
           <ul class="score-list">${report.skills.map(bar).join("")}</ul>
-          ${kv([["Evidence you missed", missedEvidence.length ? missedEvidence.join(", ") : "None. You collected all the critical evidence."]])}
+          ${report.role !== "SOC Analyst" ? "" : kv([["Evidence you missed", missedEvidence.length ? missedEvidence.join(", ") : "None. You collected all the critical evidence."]])}
         </div>
+        <div data-pane="final:debrief">${debriefHTML(report.debrief)}</div>
         <div data-pane="final:decisions">
           ${decisions.length ? `<ol class="line-list report-decisions">${decisions.map(item => {
             const [tone, word] = effect[item.tone] || ["", ""];
@@ -4847,7 +4891,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
               ${kv([
                 ["Containment", known(containedAt) ? `Contained at ${incidentTime(containedAt)}` : "Not recorded"],
                 ["Fix", report.patchDeployed ? "PATCH-204 deployed: parameterized query" : report.patchTested ? "PATCH-204 tested, not deployed yet" : "PATCH-204 not tested yet"],
-                ["Security tests", report.patchTested ? "3 of 3 passed; the exploit no longer works" : "Waiting for AppSec"],
+                ["Security tests", report.patchTested ? "4 of 4 passed; the exploit no longer works" : "Waiting for AppSec"],
                 ["Legal assessment", report.legalDone ? "Completed" : "Pending"],
                 ["Remaining risk", report.patchDeployed && report.legalDone ? "Very low" : report.patchTested ? "Low" : "Medium"]
               ])}
@@ -4881,6 +4925,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         </div>
       `;
       window.PageViews.init(els.report);
+      els.report.querySelector("[data-open-real-case]")?.addEventListener("click", () => showPage("realcase"));
       $("reportHeading").focus({ preventScroll: true });
       els.report.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
     }
@@ -4984,7 +5029,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       state.appsecExploitReproduced = false;
       state.appsecTraceInspected = false;
       state.appsecRootCauseConfirmed = false;
-      state.appsecSelectedPatch = "parameterized";
+      state.appsecSelectedPatch = "";
       state.appsecPatchApplied = false;
       state.appsecDeploymentRequested = false;
       state.legalHandoffAccepted = false;
@@ -4997,10 +5042,12 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       state.legalRationale = "";
       state.legalDraft = "";
       if (els.legalRationale) els.legalRationale.value = "";
-      if (els.legalDecision) els.legalDecision.textContent = "";
+      setHTML(els.legalDecision, "");
       state.legalDecisionRecorded = false;
       state.legalClockStartedAt = null;
       state.legalComms = {};
+      Object.assign(state, freshAssessment());
+      ["exposureFeedback", "rootCauseFeedback", "patchFeedback"].forEach(id => setHTML($(id), ""));
       initializeScenarioRuntime();
       if (els.pauseSimulationBtn) els.pauseSimulationBtn.textContent = "Pause simulation";
       if (els.demoSpeedSelect) els.demoSpeedSelect.value = "1";
@@ -5528,7 +5575,8 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       renderAppSec();
     });
     if (els.runExploitBtn) els.runExploitBtn.addEventListener("click", () => {
-      if (!state.appsecBaselineRun) state.appsecBaselineRun = true;
+      state.baselineFirst = state.appsecBaselineRun;
+      state.appsecBaselineRun = true;
       state.appsecExploitReproduced = true;
       state.evidence = clamp(state.evidence + 12, 0, 100);
       state.score += 8;
@@ -5544,11 +5592,13 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       state.appsecTraceInspected = true;
       openDrawer("Code Trace", `<div class="code-window">req.query.id
   ↓
-query string concatenation
+id
+  ↓
+query
   ↓
 db.query(query)
 
-Finding: user-controlled input reaches SQL execution without parameterization.</div>`);
+The value from the request ends up inside the SQL that runs.</div><p>Read the code again and pick the line that lets this happen.</p>`);
       state.score += 4;
       logAction("AppSec inspected vulnerable query construction");
       renderAppSec();
@@ -5557,6 +5607,16 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
     if (els.confirmRootCauseBtn) els.confirmRootCauseBtn.addEventListener("click", () => {
       if (!state.appsecTraceInspected) {
         toast("Trace required", "Inspect data flow before confirming root cause.", "bad");
+        return;
+      }
+      if (state.rootCauseLine !== lesson.rootCause.right) {
+        const [, label, , why] = lesson.rootCause.options.find(item => item[0] === state.rootCauseLine) || [];
+        if (!label) return toast("Choose a line first", "Pick the line that causes the flaw.", "warn");
+        noteMistake("root", `You named ${label.toLowerCase()} as the root cause`, why);
+        state.rootCauseLine = "";
+        renderAppSec();
+        renderObjective();
+        setHTML($("rootCauseFeedback"), problemList(`${label} is not the cause.`, [why]));
         return;
       }
       state.appsecRootCauseConfirmed = true;
@@ -5574,11 +5634,17 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
         toast("Patch blocked", "Confirm the root cause before applying a fix.", "bad");
         return;
       }
-      if (state.appsecSelectedPatch !== "parameterized") {
+      if (state.appsecSelectedPatch !== lesson.patches.right) {
+        const [, label, , why] = lesson.patches.options.find(item => item[0] === state.appsecSelectedPatch) || [];
+        if (!label) return toast("Choose a fix first", "Pick the change that removes the cause.", "warn");
         state.risk = clamp(state.risk + 4, 0, 100);
-        toast("Compensating control only", "This does not remove the root cause. Choose parameterized query.", "bad");
-        logAction(`AppSec rejected weak remediation option: ${state.appsecSelectedPatch}`);
+        noteMistake("patch", `You chose "${label}" as the fix`, why);
+        logAction(`Code review sent back the proposed fix: ${label}`);
+        state.appsecSelectedPatch = "";
+        renderAppSec();
         renderMetrics();
+        renderObjective();
+        setHTML($("patchFeedback"), problemList(`Code review sent "${label}" back.`, [why]));
         return;
       }
       state.appsecPatchApplied = true;
@@ -5593,14 +5659,14 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
     });
     els.testPatchBtn.addEventListener("click", () => {
       if (!state.appsecPatchApplied) {
-        toast("Tests blocked", "Apply the parameterized query patch first.", "bad");
+        toast("Tests blocked", "Apply a patch first.", "bad");
         return;
       }
       state.patchTested = true;
       state.evidence = clamp(state.evidence + 5, 0, 100);
       state.score += 8;
-      logAction("AppSec ran security regression tests: 3/3 passed");
-      toast("Regression passed", "Normal lookup, invalid ID, and SQLi payload tests passed.");
+      logAction("AppSec ran security regression tests: 4/4 passed");
+      toast("Regression passed", "All four tests passed. The injected request no longer returns data.");
       renderAppSec();
       renderMetrics();
       renderPhases();
@@ -5612,7 +5678,7 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
         return;
       }
       state.appsecDeploymentRequested = true;
-      updateHandoff("commander", "AppSec requests deployment approval: PATCH-204, 3/3 tests passed, rollback ready.");
+      updateHandoff("commander", "AppSec requests deployment approval: PATCH-204, 4/4 tests passed, rollback ready.");
       if (!state.approvals.some(item => item.type === "PATCH-204 Production Deployment" && item.status !== "rejected")) {
         state.approvals.push({ id: `APR-${String(42 + state.approvals.length).padStart(4, "0")}`, type: "PATCH-204 Production Deployment", status: "pending", elapsed: 0, needsInfo: false, requester: state.user ? state.user.name : "AppSec Engineer", owner: "Incident Commander", evidenceAttached: true, evidenceAtRequest: state.evidence, reason: "Parameterized query patch passed AppSec regression tests for /customers.", impact: "Low disruption deployment; monitor customer lookup and error rate for 15 minutes." });
       }
@@ -5654,10 +5720,13 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
       renderPhases();
     });
     if (els.saveExposureBtn) els.saveExposureBtn.addEventListener("click", () => {
-      if (Object.keys(state.legalDataClasses).filter(key => state.legalDataClasses[key]).length < 2) {
-        toast("Assessment incomplete", "Classify at least two data categories before saving exposure.", "bad");
+      const problems = dataClassProblems();
+      if (problems.length) {
+        noteMistake("data", "Your exposure assessment did not match the evidence", problems.join(" "));
+        setHTML($("exposureFeedback"), problemList("Not saved. Change the data types, then save again.", problems));
         return;
       }
+      setHTML($("exposureFeedback"), "");
       state.legalExposureSaved = true;
       state.legalRiskLevel = "MODERATE";
       if (state.recordsExposed === null) state.recordsExposed = 247;
@@ -5681,8 +5750,10 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
         return;
       }
       const rationale = (els.legalRationale?.value || "").trim();
-      if (rationale.length < 20) {
-        toast("Rationale required", "Add a short evidence-backed rationale before recording the legal decision.", "bad");
+      const problems = decisionProblems(rationale);
+      if (problems.length) {
+        noteMistake("decision", "Your notification decision was sent back", problems.join(" "));
+        setHTML(els.legalDecision, problemList("Not recorded yet.", problems));
         return;
       }
       state.legalBreachStatus = "CONFIRMED";
@@ -5701,7 +5772,7 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
       state.score += 12;
       logAction("Legal recorded notification decision and rationale", "Legal/Compliance");
       toast("Legal decision recorded", "Regulatory clock and compliance package updated.");
-      if (els.legalDecision) els.legalDecision.textContent = "Decision documented: authority notification required; data-subject communication pending final scope.";
+      setHTML(els.legalDecision, "<p>Decision recorded. Notify the authority within 72 hours. Whether to tell the affected people is still open.</p>");
       renderLegal();
       renderMetrics();
       renderObjective();

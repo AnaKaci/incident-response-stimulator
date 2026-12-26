@@ -42,6 +42,9 @@
             <div data-pane="appsec:inspect">
               <h3>Code inspection</h3>
               <div class="code-window" id="appsecCode"></div>
+              <h4 id="rootCauseQuestion" hidden>Which line causes the flaw?</h4>
+              <div class="option-list is-stacked" id="rootCauseOptions" role="group" aria-labelledby="rootCauseQuestion"></div>
+              <div class="feedback" id="rootCauseFeedback" aria-live="polite"></div>
               <div class="actions">
                 <button class="btn" id="inspectCodeBtn" type="button">Inspect code</button>
                 <button class="btn primary" id="confirmRootCauseBtn" type="button">Confirm root cause</button>
@@ -51,6 +54,7 @@
               <h3>Patch builder</h3>
               <p>Choose the change that removes the cause.</p>
               <div class="option-list" id="patchBuilder"></div>
+              <div class="feedback" id="patchFeedback" aria-live="polite"></div>
               <div class="actions"><button class="btn primary" id="applyPatchBtn" type="button">Apply selected patch</button></div>
             </div>
             <div data-pane="appsec:test">

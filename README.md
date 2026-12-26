@@ -15,6 +15,11 @@ Incident Response Simulator is a static, browser-based cybersecurity training pl
 - Incident hypothesis tracking with evidence-based confidence.
 - Reactive attacker behavior that responds to defender actions.
 - Asset state, service health, containment consequences, and incident tasks.
+- Checked answers: AppSec picks the faulty line and the fix, and Legal picks data types, answers the breach questions and cites records. Wrong answers come back with the reason.
+- MITRE ATT&CK tagging of collected evidence.
+- Debrief after closure: the real attack timeline next to the student's findings, verdicts, technique mapping and wrong attempts.
+- Scores based on each role's own work, with the reason for every score.
+- Real Case page that compares the exercise with the 2023 MOVEit attacks, with sources.
 - Save/resume support through browser local storage.
 - UI spacing polish for scenario, objective, AppSec, workspace, evidence, and checklist cards.
 
@@ -76,7 +81,9 @@ src/
   app.js                       The simulator: state, pages, objectives and the student guide
   content/
     sql-injection-story.js     Narrative phases and decisions for the SQL injection exercise
+    sql-injection-lesson.js    Correct answers, ATT&CK techniques and the real case for that exercise
   engine/
+    assessment.js              Checks answers, scores each role and builds the debrief
     scenario-engine.js         Loads scenarios, runs telemetry queries and attacker behaviour
   roles/                       Page templates for each role
     soc-analyst.js
