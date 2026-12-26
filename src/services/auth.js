@@ -16,6 +16,12 @@ import {
   doc,
   getDoc,
   setDoc,
+  deleteDoc,
+  getDocs,
+  onSnapshot,
+  collection,
+  query,
+  where,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
@@ -46,7 +52,74 @@ function displayNameFor(user) {
   return user.displayName || (user.email ? user.email.split("@")[0] : "Responder");
 }
 
+// Class codes leave out 0, O, 1 and I, which are easy to mix up when read from a board.
+const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const newClassCode = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), byte => CODE_LETTERS[byte % 32]).join("");
+const classDoc = code => doc(db, "classes", code);
+const memberDoc = (code, uid = SimAuth.user.uid) => doc(db, "classes", code, "members", uid);
+
+// Classes: one document per class, named by its code, with one document per student under it.
+const classes = {
+  async create(name) {
+    const code = newClassCode();
+    await setDoc(classDoc(code), {
+      name: name.slice(0, 60),
+      owner: SimAuth.user.uid,
+      ownerName: displayNameFor(SimAuth.user).slice(0, 80),
+      createdAt: serverTimestamp()
+    });
+    return code;
+  },
+
+  async mine() {
+    const found = await getDocs(query(collection(db, "classes"), where("owner", "==", SimAuth.user.uid)));
+    return found.docs.map(item => ({ code: item.id, name: item.data().name }));
+  },
+
+  async find(code) {
+    const snapshot = await getDoc(classDoc(code));
+    return snapshot.exists() ? { code, ...snapshot.data() } : null;
+  },
+
+  async join(code) {
+    await setDoc(memberDoc(code), { name: displayNameFor(SimAuth.user).slice(0, 80), joinedAt: serverTimestamp() }, { merge: true });
+  },
+
+  async isMember(code) {
+    return (await getDoc(memberDoc(code))).exists();
+  },
+
+  // The latest state of one exercise. A finished one is kept too, so a restart doesn't erase it.
+  // Without a name this can't create the document, so a removed student stays removed.
+  async share(code, scenarioId, summary) {
+    await setDoc(memberDoc(code), {
+      runs: { [scenarioId]: summary },
+      ...(summary.closed ? { results: { [scenarioId]: summary } } : {})
+    }, { merge: true });
+  },
+
+  watch(code, onMembers, onError) {
+    return onSnapshot(collection(db, "classes", code, "members"), found => onMembers(found.docs.map(item => ({ ...item.data(), uid: item.id }))), onError);
+  },
+
+  async remove(code, uid) {
+    await deleteDoc(memberDoc(code, uid));
+  },
+
+  async leave(code) {
+    await deleteDoc(memberDoc(code));
+  },
+
+  // Students first: once the class document is gone, nobody could delete them.
+  async close(code) {
+    const found = await getDocs(collection(db, "classes", code, "members"));
+    await Promise.all(found.docs.map(item => deleteDoc(item.ref)));
+    await deleteDoc(classDoc(code));
+  }
+};
+
 const SimAuth = {
+  classes,
   ready: false,
   user: null,
 

@@ -91,6 +91,10 @@
       <p>Your progress saves itself every few seconds, and to your account about once a minute. <b>Save exercise</b>, under <b>More</b>, saves right away. Refresh the page or sign in on another device and you'll pick up where you left off.</p>
     </section>
     <section class="help-section">
+      <h3>Classes</h3>
+      <p>With a code from your teacher you can join a class on the <b>Classes</b> page. Teachers make a class there and see which steps their students are on.</p>
+    </section>
+    <section class="help-section">
       <h3>Controls</h3>
       <p><b>Pause simulation</b> stops the clock. <b>More</b> has Save, Resume saved, Restart and the speed setting. <b>Switch role</b> lets you play the same incident from another seat.</p>
     </section>

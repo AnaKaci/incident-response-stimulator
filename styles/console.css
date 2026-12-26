@@ -925,3 +925,42 @@ p + h3:has(+ .line-list), .rule-text ~ h3 { margin-top: 24px; }
 [data-page-section="detection"] .actions { flex-wrap: wrap; }
 #practiceLog { min-width: 760px; }
 #ruleResult:not(:empty), #siemSummary:not(:empty) { margin-top: 12px; }
+
+/* ===== Classes ===== */
+.class-form { display: grid; grid-template-columns: minmax(0, 320px) auto; justify-content: start; gap: 8px 10px; }
+.class-form :is(label, p) { grid-column: 1 / -1; margin: 0; }
+.class-form .btn { justify-self: start; }
+.class-form label { font-size: 15px; font-weight: 600; }
+.class-form input { min-height: 42px; padding: 8px 12px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 8px; color: var(--text); background: rgba(255, 255, 255, .02); font: 400 16px/1.4 "Inter", ui-sans-serif, system-ui, sans-serif; }
+.class-form input:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+#classCodeInput { text-transform: uppercase; font-variant-numeric: tabular-nums; }
+#classCodeInput::placeholder { text-transform: none; }
+.class-form + .class-note, .line-list + .class-form { margin-top: 16px; }
+.class-joined { display: grid; justify-items: start; gap: 8px; }
+.class-joined :is(h3, p) { margin: 0; }
+:is(#classJoinedName, #classViewTitle) { outline: none; }
+.class-note { margin: 12px 0 0; color: var(--mint); font-size: 15px; }
+.class-note:empty { display: none; }
+.class-privacy { max-width: 72ch; margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--rule); color: var(--quiet); font-size: 14px; line-height: 1.55; }
+.class-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
+.class-head :is(h2, p) { margin: 0; overflow-wrap: anywhere; }
+.class-head b { font-variant-numeric: tabular-nums; }
+.class-pick { grid-template-columns: auto minmax(0, 300px) minmax(0, 1fr); }
+.class-side { flex: none; color: var(--quiet); font-size: 14px; font-variant-numeric: tabular-nums; }
+.class-side.is-stuck { color: var(--amber); }
+.class-score { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 36px; }
+.class-score.is-good { --tone: var(--green); }
+.class-score.is-fair { --tone: var(--amber); }
+.class-score.is-weak { --tone: var(--red); }
+.class-under { display: block; color: var(--quiet); font-size: 14px; }
+.landing-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 24px; }
+
+@media (max-width: 860px) {
+  .class-pick { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 600px) {
+  .class-form { grid-template-columns: minmax(0, 1fr); }
+  .class-form .btn { justify-self: stretch; }
+  body.is-logged-in .dashboard .class-table { min-width: 720px; }
+}

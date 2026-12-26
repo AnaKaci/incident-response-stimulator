@@ -14,6 +14,7 @@ function freshAssessment() {
     legalAnswers: {},
     legalCites: {},
     hints: {},
+    stepClock: {},
     ruledOut: {},
     discoveriesSeen: {},
     rule: { draft: "", last: null, deploys: 0, best: null },

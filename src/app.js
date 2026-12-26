@@ -502,7 +502,8 @@
     }
 
     // The pages a role can open in the running scenario.
-    const allowedPages = role => activeCase.pages ? activeCase.pages[role] || ["scenarios"] : roleAccess[role].pages;
+    const allowedPages = role => [...(activeCase.pages ? activeCase.pages[role] || ["scenarios"] : roleAccess[role].pages), "classes"];
+    const opensIdle = page => page === "scenarios" || page === "classes";
     const alertStatus = () => state.inboxStatuses[activeCase.alertId];
 
     const killGameItems = [
@@ -1412,6 +1413,7 @@
       const authApi = window.SimAuth;
       if (authApi && authApi.user && toCloud) {
         lastCloudSaveAt = Date.now();
+        window.Classroom?.share();
         authApi.saveProgress(payload)
           .then(() => { if (showToast) toast("Exercise saved", "Progress saved to your account."); })
           .catch(() => { if (showToast) toast("Saved on this device only", "Your account copy couldn't be saved. Try again in a moment.", "bad"); });
@@ -2152,7 +2154,7 @@
 
       // "Your next step" bar: every work page, and the Commander's Dashboard.
       if (els.missionBar) {
-        const showBar = state.loggedIn && state.scenarioStarted && activePage && activePage !== "scenarios"
+        const showBar = state.loggedIn && state.scenarioStarted && activePage && !opensIdle(activePage)
           && (activePage !== "warroom" || state.role === "Incident Commander");
         els.missionBar.hidden = !showBar;
         if (showBar) {
@@ -3713,6 +3715,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
       }
     }
 
+    const PULSE_MS = 2600;
     function renderLivePulse() {
       if (state.paused) {
         if (els.liveResponder) els.liveResponder.textContent = "simulation paused for presenter";
@@ -3737,6 +3740,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
       setHTML(els.tickerTrack, [`<span><b>LIVE</b> ${messages[state.liveTick % messages.length]}</span>`, ...lines.slice(1).map(line => `<span><b>${line[0].toUpperCase()}</b> ${line[1]}</span>`)].join(""));
       renderLiveStatus();
       state.elapsedSeconds += Math.max(1, Math.round(7 * state.demoSpeed));
+      window.Classroom?.tick(PULSE_MS / 1000);
       maybeIncidentInjects();
       if (scenarioRuntime) {
         scenarioRuntime.tick({ elapsedSeconds: state.elapsedSeconds, difficulty: state.difficulty }).forEach(applyRuntimeEvent);
@@ -4201,7 +4205,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
 
     function renderLogin() {
       if (!els.loginPanel) return;
-      function enterRole(roleAccount) {
+      function enterRole(roleAccount, page = null) {
         const authApi = window.SimAuth;
         const account = { ...roleAccount, name: authApi && authApi.user ? authApi.displayName : roleAccount.name };
         if (authApi && authApi.user) authApi.saveProfile({ lastRole: account.role }).catch(() => {});
@@ -4214,13 +4218,13 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
         renderLogin();
         renderRoles();
         renderTerminal();
-        showPage(roleAccess[state.role].home);
+        showPage(page || roleAccess[state.role].home);
         logAction(`Role login and handoff received: ${account.role}`, account.name);
         if (!state.scenarioStarted) {
           restoreExerciseForRole().then(restored => {
             if (restored) {
               renderLogin();
-              showPage("warroom");
+              showPage(page || "warroom");
             }
           });
         }
@@ -4290,7 +4294,10 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
               if (missing) return `<button class="demo-account" type="button" disabled><span class="role-icon">${details.icon}</span><b>${details.title}</b><span class="role-focus">Not part of this scenario</span></button>`;
               return `<button class="demo-account" type="button" data-demo-user="${account.username}" aria-label="Enter ${details.title} workspace"><span class="role-icon">${details.icon}</span><b>${details.title}</b><span class="role-focus">${details.focus}</span><span class="role-arrow">→</span></button>`;
             }).join("")}</div>
-            <button class="auth-link" type="button" id="landingSignOut">Sign out</button>
+            <div class="landing-links">
+              <button class="auth-link" type="button" id="landingClasses">Teach or join a class</button>
+              <button class="auth-link" type="button" id="landingSignOut">Sign out</button>
+            </div>
           </section>`;
         els.loginPanel.querySelectorAll("[data-demo-user]").forEach(button => {
           button.addEventListener("click", () => {
@@ -4298,6 +4305,13 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
           });
         });
         $("landingSignOut").addEventListener("click", () => authApi.signOut());
+        // The class page needs a role behind it: the one of the saved exercise, or the first that is available.
+        $("landingClasses").addEventListener("click", () => {
+          let saved = state.scenarioStarted ? state.role : "";
+          try { saved = saved || JSON.parse(window.localStorage.getItem(exerciseKey()) || "null")?.state?.role; } catch (error) { saved = ""; }
+          const accounts = Object.values(demoAccounts);
+          enterRole(accounts.find(item => item.role === saved) || accounts[0], "classes");
+        });
         return;
       }
       els.loginPanel.className = "panel login-panel signed-in";
@@ -4650,7 +4664,8 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
       realcase: "real-case",
       detection: "detection-lab",
       response: "account-response",
-      recovery: "system-recovery"
+      recovery: "system-recovery",
+      classes: "classes"
     };
     const SLUG_PAGES = Object.fromEntries(Object.entries(PAGE_SLUGS).map(([page, slug]) => [slug, page]));
     let restoringFromHistory = false;
@@ -4681,7 +4696,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
     function showPage(page) {
       if (!state.loggedIn) page = "roles";
       if (state.loggedIn && page === "roles") page = roleAccess[state.role].home;
-      if (state.loggedIn && !state.scenarioStarted && page !== "scenarios") page = "scenarios";
+      if (state.loggedIn && !state.scenarioStarted && !opensIdle(page)) page = "scenarios";
       if (state.loggedIn && !allowedPages(state.role).includes(page)) page = allowedPages(state.role).includes(roleAccess[state.role].home) ? roleAccess[state.role].home : "scenarios";
       if (state.loggedIn && state.role === "SOC Analyst" && page === "wafalert" && !state.wafAlertOpened) {
         state.wafAlertOpened = true;
@@ -4701,7 +4716,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
       document.querySelectorAll(".nav-btn[data-page]").forEach(button => {
         const allowed = state.loggedIn && allowedPages(state.role).includes(button.dataset.page);
         button.classList.toggle("is-hidden-for-role", !allowed);
-        button.disabled = scenarioIdle && button.dataset.page !== "scenarios";
+        button.disabled = scenarioIdle && !opensIdle(button.dataset.page);
         button.classList.toggle("active", button.dataset.page === page);
       });
       if (els.inboxNavBtn) els.inboxNavBtn.textContent = state.role === "Incident Commander" ? "Incident Updates" : "SOC Inbox";
@@ -4756,6 +4771,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
       }
       if (page === "reportbuilder") renderReportBuilder();
       if (page === "detection") renderDetection();
+      window.Classroom?.showing(page);
       if (activeCase.renderPage) activeCase.renderPage(page);
       if (page === "realcase") setHTML($("realCase"), realCaseHTML());
       if (page === "ai") renderAI("next");
@@ -5708,6 +5724,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
       }
       if (state.incidentClock.closedAt === null) state.incidentClock.closedAt = state.elapsedSeconds;
       showReport();
+      saveExerciseState(false, true);
     });
     els.ctfToggle.addEventListener("click", () => {
       els.flagTerminal.classList.toggle("ctf-hidden");
@@ -6299,5 +6316,5 @@ The value from the request ends up inside the SQL that runs.</div><p>Read the co
     requestAnimationFrame(drawMap);
     requestAnimationFrame(drawKillLab);
     requestAnimationFrame(drawRiskRadar);
-    window.setInterval(renderLivePulse, 2600);
+    window.setInterval(renderLivePulse, PULSE_MS);
 

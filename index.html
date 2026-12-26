@@ -89,6 +89,10 @@
         <button class="nav-btn" type="button" data-page="reportbuilder" id="reportBuilderNavBtn">Report Builder</button>
         <button class="nav-btn" type="button" data-page="realcase">Real Case</button>
       </div>
+      <div class="nav-group" role="group" aria-labelledby="nav-group-class">
+        <span class="nav-group-label" id="nav-group-class">Class</span>
+        <button class="nav-btn" type="button" data-page="classes">Classes</button>
+      </div>
       <div class="nav-group" role="group" aria-labelledby="nav-group-help">
         <span class="nav-group-label" id="nav-group-help">Help</span>
         <button class="nav-btn nav-help-btn" type="button" id="helpNavBtn" aria-haspopup="dialog">How to use the simulator</button>
@@ -162,6 +166,64 @@
           <section class="panel" id="scenarioUpcomingPanel">
             <h2>In development</h2>
             <ul class="line-list" id="scenarioUpcoming"></ul>
+          </section>
+        </div>
+
+        <!-- Classes: join one as a student, or make one and follow its students -->
+        <div class="page-section" data-page-section="classes">
+          <section class="panel simulation-card" id="classView" aria-labelledby="classViewTitle" hidden>
+            <div class="class-head">
+              <div>
+                <h2 id="classViewTitle" tabindex="-1"></h2>
+                <p>Students join with the code <b id="classCode"></b></p>
+              </div>
+              <div class="actions">
+                <button class="btn" id="classCopyBtn" type="button">Copy code</button>
+                <button class="btn ghost" id="classDeleteBtn" type="button">Delete class</button>
+              </div>
+            </div>
+            <p class="class-note" id="classViewNote" role="status"></p>
+            <div class="difficulty-row class-pick">
+              <label for="classScenario">Exercise</label>
+              <select id="classScenario"></select>
+              <p id="classSummary"></p>
+            </div>
+            <div class="view-tabs" data-view-tabs="class" aria-label="Class views">
+              <button data-view-tab="steps">Where they are</button>
+              <button data-view-tab="mistakes">Wrong answers</button>
+              <button data-view-tab="scores">Scores</button>
+              <button data-view-tab="students">Students</button>
+            </div>
+            <div data-pane="class:steps" id="classSteps"></div>
+            <div data-pane="class:mistakes" id="classMistakes"></div>
+            <div data-pane="class:scores" id="classScores"></div>
+            <div data-pane="class:students" id="classStudents"></div>
+          </section>
+          <section class="panel simulation-card">
+            <h2>Your class</h2>
+            <form class="class-form" id="classJoinForm" autocomplete="off">
+              <p>If your teacher gave you a code, enter it here. You can leave whenever you like.</p>
+              <label for="classCodeInput">Class code</label>
+              <input id="classCodeInput" name="class-code" type="text" maxlength="12" autocapitalize="characters" spellcheck="false" placeholder="K7QM-3XPA">
+              <button class="btn primary" type="submit">Join class</button>
+            </form>
+            <div class="class-joined" id="classJoined" hidden>
+              <h3 id="classJoinedName" tabindex="-1"></h3>
+              <p id="classJoinedText"></p>
+              <button class="btn ghost" id="classLeaveBtn" type="button">Leave class</button>
+            </div>
+            <p class="class-note" id="classJoinNote" role="status"></p>
+            <p class="class-privacy">Your teacher sees your name, the step you're on and how long it takes, hints, wrong answers and scores. That includes the exercise you have open now. They don't see your email address or anything you type.</p>
+          </section>
+          <section class="panel simulation-card">
+            <h2>Classes you teach</h2>
+            <ul class="line-list" id="classList"></ul>
+            <form class="class-form" id="classCreateForm" autocomplete="off">
+              <label for="classNameInput">Name of a new class</label>
+              <input id="classNameInput" name="class-name" type="text" maxlength="60" placeholder="Security basics, group B">
+              <button class="btn" type="submit">Make class</button>
+            </form>
+            <p class="class-note" id="classCreateNote" role="status"></p>
           </section>
         </div>
 
@@ -547,6 +609,7 @@
   <!-- Page views first (the app opens panes through them), then the simulator and the helpers around it -->
   <script src="src/ui/page-views.js?v=dev"></script>
   <script src="src/app.js?v=dev"></script>
+  <script src="src/engine/classroom.js?v=dev"></script>
   <script src="src/ui/nav-drawer.js?v=dev"></script>
   <script src="src/ui/layout.js?v=dev"></script>
   <script src="src/ui/lightning-background.js?v=dev"></script>

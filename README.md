@@ -25,6 +25,7 @@ Incident Response Simulator is a static, browser-based cybersecurity training pl
 - Debrief after closure: the real attack timeline next to the student's findings, verdicts, technique mapping and wrong attempts.
 - Scores based on each role's own work, with the reason for every score.
 - Real Case page that compares the exercise with the 2023 MOVEit attacks, with sources.
+- Classes: a teacher makes a class and hands out its code. The class view shows which step each student is on, common wrong answers, average scores and who has finished.
 - Save/resume support through browser local storage.
 - UI spacing polish for scenario, objective, AppSec, workspace, evidence, and checklist cards.
 
@@ -51,6 +52,12 @@ These are still outlines:
 - Insider Data Exfiltration
 - Web Shell / Public Server Compromise
 - Supply Chain Compromise
+
+## Classes and Firestore rules
+
+Classes need the current `firestore.rules`. Pushing to GitHub does not publish them: open the Firebase console, go to Firestore Database, then Rules, paste the file and select Publish. Until then the Classes page says that classes aren't switched on. Everything else keeps working.
+
+A student's record in a class holds their name, current step, time on it, hints, wrong answers and scores. Only that student and the teacher who made the class can read it.
 
 ## Run Locally
 
@@ -83,7 +90,7 @@ https://anakaci.github.io/incident-response-stimulator/
 ```text
 index.html                     App shell: header, menu, page sections, script order
 404.html                       GitHub Pages fallback that keeps page addresses working
-firestore.rules                Firestore security rules (each user reads and writes only their own data)
+firestore.rules                Firestore security rules (own data only, plus what a student shares with a class)
 styles/
   main.css                     Theme tokens, base components, sign-in, student guide
   console.css                  App layout after sign-in: menu, case bar, page tabs, tables
@@ -99,6 +106,7 @@ src/
   engine/
     assessment.js              Checks answers, scores each role and builds the debrief
     scenario-engine.js         Loads scenarios, runs telemetry queries and attacker behaviour
+    classroom.js               Classes: what students share and what their teacher sees
   roles/                       Page templates for each role
     soc-analyst.js
     incident-commander.js
