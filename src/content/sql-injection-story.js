@@ -18,7 +18,7 @@ const phases = [
         evidence: {
           "HTTP logs": {
             explain: "These requests connect the CTF payload to real traffic hitting production.",
-            log: "09:10:21 198.51.100.24 GET /customers?id=12\n09:10:28 198.51.100.24 GET /customers?id=12 UNION SELECT email,password_hash FROM users--\n09:11:02 198.51.100.24 GET /customers?id=12 UNION SELECT card_last4,phone FROM customers--"
+            log: "09:10:07 198.51.100.24 GET /admin/export 403\n09:10:21 198.51.100.24 GET /customers?id=12\n09:10:28 198.51.100.24 GET /customers?id=12 UNION SELECT email,password_hash FROM users--"
           },
           "Database": {
             explain: "The database audit logged 247 records read, so the payload did more than scan.",
@@ -65,7 +65,7 @@ const phases = [
           }
         },
         choices: [
-          { label: "Search IoCs across SIEM and DB", desc: "Hunt for IP, payload, query pattern, user-agent, and time window.", tone: "good", outcome: "You discover the attack started two hours before the flag. Scope becomes defensible instead of guessed.", score: 32, risk: -10, evidence: 24, loss: 18000 },
+          { label: "Search IoCs across SIEM and DB", desc: "Hunt for IP, payload, query pattern, user-agent, and time window.", tone: "good", outcome: "You find the same address probing /admin/export just before the payload. Scope becomes defensible instead of guessed.", score: 32, risk: -10, evidence: 24, loss: 18000 },
           { label: "Delete your test logs", desc: "Remove your CTF activity so it does not confuse the investigation.", tone: "bad", outcome: "Chain of custody is damaged. The team can no longer cleanly separate testing from attacker actions.", score: -35, risk: 15, evidence: -35, loss: 360000 },
           { label: "Ask only the developer", desc: "Rely on the memory of the person who built the feature.", tone: "warn", outcome: "Developer context helps, but memory is not evidence. Scope remains incomplete.", score: 6, risk: 6, evidence: 4, loss: 90000 },
           { label: "Rotate the service account", desc: "Change database credentials and restrict the web role.", tone: "good", outcome: "The attacker loses a likely replay path and future database access becomes harder.", score: 26, risk: -14, evidence: 8, loss: 16000 }
@@ -88,7 +88,7 @@ const phases = [
         evidence: {
           "Patch diff": {
             explain: "This is the core technical fix: stop building SQL with string concatenation.",
-            log: "- query = \"SELECT * FROM customers WHERE id = \" + req.query.id\n+ query = \"SELECT * FROM customers WHERE id = ?\"\n+ db.execute(query, [req.query.id])"
+            log: "- query = \"SELECT name, email FROM customers WHERE id = \" + req.query.id\n+ query = \"SELECT name, email FROM customers WHERE id = ?\"\n+ db.execute(query, [req.query.id])"
           },
           "WAF": {
             explain: "WAF blocking can reduce immediate risk while the application patch is deployed.",

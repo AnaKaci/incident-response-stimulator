@@ -45,6 +45,7 @@
       inboxStatuses: {},
       selectedEvidenceRow: null,
       objectiveStep: 0,
+      objectiveSeen: {},
       pendingMetricDelta: {},
       reportReadiness: 0,
       attackerProgress: 0,
@@ -94,6 +95,7 @@
       commandComms: {}
       ,
       commanderSlaBreached: false,
+      commandSeconds: 0,
       appsecHandoffAccepted: false,
       appsecBaselineRun: false,
       appsecExploitReproduced: false,
@@ -110,6 +112,7 @@
       legalAuthorityNotification: "PENDING",
       legalSubjectNotification: "PENDING",
       legalRationale: "",
+      legalDraft: "",
       legalDecisionRecorded: false,
       legalClockStartedAt: null,
       legalComms: {}
@@ -439,15 +442,15 @@
       { id: "E-001", source: "HTTP", suspicious: false, confidence: "Low", ip: "198.51.100.24", time: "09:10:21", sourceHost: "web-prod-01", text: "09:10:21 GET /customers?id=12 200", details: "Normal customer lookup. Useful as baseline but not proof of exploitation." },
       { id: "E-002", source: "HTTP", suspicious: false, confidence: "Low", ip: "203.0.113.8", time: "09:10:25", sourceHost: "web-prod-01", text: "09:10:25 GET /customers?id=13 200", details: "Normal response from a different address. Helps compare response size." },
       { id: "E-003", source: "HTTP", suspicious: true, confidence: "High", ip: "198.51.100.24", time: "09:10:28", sourceHost: "web-prod-01", text: "09:10:28 GET /customers?id=12 UNION SELECT email,password_hash FROM users--", details: "Exploit payload returned HTTP 200 with response bytes 48,212, far above baseline." },
-      { id: "E-004", source: "WAF", suspicious: true, confidence: "Medium", ip: "198.51.100.24", time: "09:12:07", sourceHost: "edge-waf-02", text: "09:12:07 SQLI_GENERIC_17 source=198.51.100.24 confidence=63%", details: "Signature matched UNION SELECT, comment marker, and customer endpoint path." },
-      { id: "E-005", source: "DB", suspicious: true, confidence: "High", ip: "198.51.100.24", time: "09:13:44", sourceHost: "db-prod-01", text: "09:13:44 web_portal_ro accessed users records=247", details: "DB audit confirms unauthorized access to 247 customer records through the web role. External exfiltration is not established." },
-      { id: "E-006", source: "IAM", suspicious: true, confidence: "Medium", ip: "198.51.100.24", time: "09:27:10", sourceHost: "iam-audit", text: "09:27:10 admin login from new ASN after hash access", details: "Potential credential follow-on activity. Needs correlation before declaring account compromise." },
+      { id: "E-004", source: "WAF", suspicious: true, confidence: "Medium", ip: "198.51.100.24", time: "09:10:35", sourceHost: "edge-waf-02", text: "09:10:35 SQLI_GENERIC_17 source=198.51.100.24 confidence=63%", details: "Signature matched UNION SELECT, comment marker, and customer endpoint path." },
+      { id: "E-005", source: "DB", suspicious: true, confidence: "High", ip: "198.51.100.24", time: "09:11:44", sourceHost: "db-prod-01", text: "09:11:44 web_portal_ro accessed users records=247", details: "DB audit confirms unauthorized access to 247 customer records through the web role. External exfiltration is not established." },
+      { id: "E-006", source: "IAM", suspicious: true, confidence: "Medium", ip: "198.51.100.24", time: "09:27:08", sourceHost: "iam-prod", text: "09:27:08 admin login FAILED from new ASN after hash access", details: "The login failed, so this shows an attempt to use the stolen hashes. It does not prove the admin account was compromised." },
       { id: "E-007", source: "Support", suspicious: true, confidence: "Medium", ip: "n/a", time: "09:19:33", sourceHost: "support-desk", text: "09:19:33 customer reports seeing another customer's profile data", details: "Customer report creates business impact, but technical correlation is still required." },
       { id: "E-008", source: "Support", suspicious: true, confidence: "Medium", ip: "n/a", time: "09:19:22", sourceHost: "support-queue", text: "09:19:22 customers report seeing another customer's profile data", details: "Customer-impact signal. Confirms unauthorized access risk, but does not establish external exfiltration." }
     ];
 
     const inboxAlerts = [
-      { id: "waf", sev: "HIGH", title: "Possible SQL Injection", asset: "customer-portal-prod", real: true, sourceIp: "198.51.100.24", destination: "web-prod-01 / /customers", rule: "WAF SQLI_GENERIC_17", timestamp: "09:12:07", request: "GET /customers?id=12 UNION SELECT email,password_hash FROM users--", related: ["17 HTTP requests", "247 customer records accessed", "DB-8841 rows=247", "response bytes +420%"], detail: "Response size +420%. DB read anomaly within 8 sec. Source 198.51.100.24. External exfiltration is not established." },
+      { id: "waf", sev: "HIGH", title: "Possible SQL Injection", asset: "customer-portal-prod", real: true, sourceIp: "198.51.100.24", destination: "web-prod-01 / /customers", rule: "WAF SQLI_GENERIC_17", timestamp: "09:10:35", request: "GET /customers?id=12 UNION SELECT email,password_hash FROM users--", related: ["17 HTTP requests", "247 customer records accessed", "DB-8841 rows=247", "response bytes +420%"], detail: "Response size +420%. DB read anomaly 76 sec after the payload. Source 198.51.100.24. External exfiltration is not established." },
       { id: "travel", sev: "MEDIUM", title: "Impossible travel", asset: "finance-admin", real: false, sourceIp: "203.0.113.44", destination: "idp-prod / finance-admin", rule: "IAM_TRAVEL_04", timestamp: "09:11:31", request: "SAML login from new VPN egress", related: ["Tirana to Frankfurt", "11 minutes", "no customer portal session", "no DB anomaly"], detail: "Tirana to Frankfurt in 11 minutes. Known corporate VPN: unknown. No DB anomaly linked." },
       { id: "powershell", sev: "LOW", title: "PowerShell execution", asset: "workstation-23", real: false, sourceIp: "10.18.42.23", destination: "workstation-23", rule: "EDR_SCRIPT_12", timestamp: "09:09:48", request: "powershell.exe -File inventory.ps1", related: ["signed script", "IT change window", "software-deploy.exe parent", "no lateral movement"], detail: "Signed inventory script, IT change window active, parent process software-deploy.exe." },
       { id: "dns", sev: "MEDIUM", title: "Suspicious DNS", asset: "marketing-laptop", real: false, sourceIp: "10.44.8.91", destination: "tracking-cdn.example", rule: "DNS_VOLUME_09", timestamp: "09:15:12", request: "high-volume DNS to tracking CDN", related: ["browser process", "ad campaign active", "no privileged access", "not linked to portal"], detail: "High DNS volume to tracking CDN. Asset has no customer portal session or privileged access." }
@@ -1117,7 +1120,7 @@
         ["waf_block", "Deploy scoped WAF block", "Stops known SQLi pattern with limited availability impact."],
         ["block_ip", "Block current source IP", "Fast but incomplete; attacker may switch infrastructure."],
         ["rotate_db_credential", "Rotate DB credential", "Cuts replay path; can break portal if app secret is not updated."],
-        ["isolate_asset", "Isolate customer portal", "Strong containment, high business impact and reduced live visibility."]
+        ["isolate_asset", state.role === "SOC Analyst" ? "Request portal isolation" : "Isolate customer portal", state.role === "SOC Analyst" ? "Takes the portal offline, so the Incident Commander has to approve it." : "Strong containment, high business impact and reduced live visibility."]
       ].map(action => `<button class="option" type="button" data-runtime-action="${action[0]}"><strong>${action[1]}</strong><span>${action[2]}</span></button>`).join(""))) {
         els.containmentActionGrid.querySelectorAll("[data-runtime-action]").forEach(button => button.addEventListener("click", () => applyRuntimeAction(button.dataset.runtimeAction)));
       }
@@ -1149,6 +1152,19 @@
 
     function applyRuntimeAction(action) {
       if (!scenarioRuntime) return;
+      if (!["SOC Analyst", "Incident Commander"].includes(state.role)) return;
+      // The Commander's containment is one decision, whichever page it is made on.
+      const decision = { waf_block: "targeted", block_ip: "blockip", isolate_asset: "isolate" }[action];
+      if (state.role === "Incident Commander" && decision) {
+        applyCommanderDecision(decision);
+        syncRuntimeState();
+        renderAssetsAndTasks();
+        return;
+      }
+      if (action === "isolate_asset") {
+        requestPortalIsolation();
+        return;
+      }
       let runtimeEvents = [];
       if (action === "waf_block") {
         runtimeEvents = scenarioRuntime.recordDefenderAction("waf_block");
@@ -1166,13 +1182,6 @@
         state.risk = clamp(state.risk - 8, 0, 100);
         state.serviceHealth = clamp(state.serviceHealth - 18, 0, 100);
         state.loss += 18000;
-      }
-      if (action === "isolate_asset") {
-        runtimeEvents = scenarioRuntime.recordDefenderAction("isolate_asset", { assetId: "customer-portal-prod" });
-        state.risk = clamp(state.risk - 22, 0, 100);
-        state.serviceHealth = clamp(state.serviceHealth - 45, 0, 100);
-        state.loss += 85000;
-        state.containmentTime = state.elapsedSeconds;
       }
       runtimeEvents.forEach(applyRuntimeEvent);
       logAction(`Containment action executed: ${action}`);
@@ -1253,6 +1262,21 @@
           legalExposureSaved: state.legalExposureSaved,
           legalDecisionRecorded: state.legalDecisionRecorded,
           legalComms: state.legalComms,
+          legalBreachStatus: state.legalBreachStatus,
+          legalRiskLevel: state.legalRiskLevel,
+          legalAuthorityNotification: state.legalAuthorityNotification,
+          legalSubjectNotification: state.legalSubjectNotification,
+          legalRationale: state.legalRationale,
+          legalDraft: state.legalDraft,
+          legalClockStartedAt: state.legalClockStartedAt,
+          appsecSelectedPatch: state.appsecSelectedPatch,
+          commanderSlaBreached: state.commanderSlaBreached,
+          commandSeconds: state.commandSeconds,
+          monitoringStableSince: state.monitoringStableSince,
+          recoveryAuthorized: state.recoveryAuthorized,
+          supportComplaints: state.supportComplaints,
+          stageIndex: state.stageIndex,
+          objectiveSeen: state.objectiveSeen,
           paused: state.paused
         },
         runtime: scenarioRuntime ? scenarioRuntime.serialize() : null
@@ -1308,6 +1332,9 @@
           return;
         }
         Object.assign(state, payload.state);
+        // Older saves kept the "recorded" mark but lost the decision itself, so Legal can record it again.
+        if (state.legalDecisionRecorded && !state.legalRationale) state.legalDecisionRecorded = false;
+        if (els.legalRationale) els.legalRationale.value = state.legalRationale || state.legalDraft || "";
         state.paused = Boolean(payload.state.paused);
         if (els.pauseSimulationBtn) els.pauseSimulationBtn.textContent = state.paused ? "Resume simulation" : "Pause simulation";
         initializeScenarioRuntime(payload.runtime);
@@ -1343,8 +1370,13 @@
       return Boolean(state.collectedEvidence["E-003"] && state.collectedEvidence["E-004"] && state.collectedEvidence["E-005"]);
     }
 
+    // Once escalated, the alert stays escalated even if SOC opens it again.
+    function socEscalated() {
+      return state.inboxStatuses.waf === "ESCALATED" || state.incidentClock.escalatedAt !== null;
+    }
+
     function commandReady() {
-      return socScoped() && state.inboxStatuses.waf === "ESCALATED" && state.approvals.some(item => item.owner === "Incident Commander" || item.type.includes("Portal") || item.type.includes("SQL"));
+      return socScoped() && socEscalated() && state.approvals.some(item => item.owner === "Incident Commander" || item.type.includes("Portal") || item.type.includes("SQL"));
     }
 
     function appsecReady() {
@@ -1427,6 +1459,9 @@
     }
 
     function workflowAttackStage() {
+      if (state.incidentClock.closedAt !== null) return "CLOSED";
+      if (state.recoveryAuthorized) return "RECOVERY";
+      if (state.patchDeployed) return "REMEDIATION";
       if (scenarioRuntime) {
         const runtimeStage = scenarioRuntime.getPublicState(state.collectedEvidence).attacker?.stage;
         if (runtimeStage) return String(runtimeStage).toUpperCase();
@@ -1581,17 +1616,16 @@
         [
           "Determine scope of compromise",
           [
-            ["Preserve HTTP/WAF/DB evidence", ["E-003", "E-004", "E-005"].filter(id => state.collectedEvidence[id]).length >= 2],
-            ["Confirm affected data classes", state.recordsExposed !== null || state.collectedEvidence["E-005"]],
-            ["Brief legal or commander", state.approvals.length > 0 || Object.keys(state.answeredMessages).length > 0]
+            ["Preserve HTTP/WAF/DB evidence", socScoped()],
+            ["Escalate to the commander", socEscalated()]
           ]
         ],
         [
           "Contain active exploitation",
           [
             ["Preserve snapshot", state.terminalLines.some(line => line.includes("snapshot acquired"))],
-            ["Block active SQLi payload", state.appliedRecs.contain || state.terminalLines.some(line => line.includes("promoted to BLOCK"))],
-            ["Request/receive approval", state.approvals.some(item => item.status === "approved")]
+            ["Block active SQLi payload", state.appliedRecs.contain],
+            ["Commander decides on containment", state.commandDecision]
           ]
         ],
         [
@@ -1619,7 +1653,8 @@
       const stageIndex = attackerStages.indexOf(workflowStage);
       if (stageIndex > state.stageIndex) {
         state.stageIndex = stageIndex;
-        if (state.loggedIn && state.scenarioStarted && workflowStage !== "RECONNAISSANCE") toast("The attacker moved on", `New stage: ${calm(workflowStage)}.`, "event");
+        const ours = ["CONTAINMENT", "REMEDIATION", "RECOVERY", "CLOSED"].includes(workflowStage);
+        if (state.loggedIn && state.scenarioStarted && workflowStage !== "RECONNAISSANCE") toast(ours ? "Response moved forward" : "The attacker moved on", `New stage: ${calm(workflowStage)}.`, ours ? "good" : "event");
       }
       els.attackerStage.textContent = workflowStage;
       const detected = state.detectedTime !== null;
@@ -1715,16 +1750,19 @@
             title: "Contain the attack",
             text: "Choose a containment decision and keep stakeholders informed.",
             steps: [
-              { label: "Choose a containment decision", done: Boolean(state.commandDecision || state.containmentTime !== null), blocked: !state.commanderAccepted, page: "warroom", target: "#commanderDecisionActions" },
+              { label: "Choose a containment decision that lets AppSec start the fix", done: appsecReady(), blocked: !state.commanderAccepted, page: "warroom", target: "#commanderDecisionActions" },
               { label: "Answer at least two stakeholder messages", done: Object.keys(state.commandComms).length >= 2, page: "comms", target: "#commsGrid" }
             ]
           },
           {
             title: "Recover and close",
-            text: "Approve the fix for production, then close with an executive report.",
+            text: "Approve the fix, authorize recovery, then close with an executive report.",
             steps: [
-              { label: "Approve the patch deployment", done: Boolean(state.patchDeployed || state.phase >= 3), page: "approvals", target: "#approvalQueue" },
-              { label: "Bring report readiness to 80% or more", done: state.reportReadiness >= 80, page: "reportbuilder", target: "#reportChecklist" }
+              { label: "The AppSec Engineer tests the fix and requests deployment", done: Boolean(state.appsecDeploymentRequested || state.patchDeployed), owner: "AppSec Engineer" },
+              { label: "Approve the patch deployment", done: Boolean(state.patchDeployed), blocked: !state.appsecDeploymentRequested, page: "approvals", target: "#approvalQueue" },
+              { label: "Authorize recovery", done: Boolean(state.recoveryAuthorized), blocked: !state.patchDeployed || state.monitoringStableSince === null, wait: state.patchDeployed ? "Opens after production monitoring stays stable for a few seconds." : "", page: "warroom", target: "#commanderDecisionActions" },
+              { label: "Legal records its decision and reviews two communications", done: Boolean(state.legalDecisionRecorded) && Object.keys(state.legalComms).length >= 2, owner: "Legal/Compliance" },
+              { label: "Bring report readiness to 80% or more", done: state.reportReadiness >= 80, blocked: !state.recoveryAuthorized || !state.legalDecisionRecorded, wait: "Unlocks after recovery is authorized and Legal records its decision.", page: "reportbuilder", target: "#reportChecklist" }
             ]
           }
         ];
@@ -1784,7 +1822,7 @@
             title: "Decide who must be notified",
             text: "Decide the breach status and notification duties, and record why.",
             steps: [
-              { label: "Write your reasoning in the rationale box", done: Boolean(state.legalRationale), page: "legal", target: "#legalRationale" },
+              { label: "Write your reasoning in the rationale box", done: Boolean(state.legalRationale) || state.legalDraft.trim().length >= 20, page: "legal", target: "#legalRationale" },
               { label: "Record the notification decision", done: Boolean(state.legalDecisionRecorded), page: "legal", target: "#recordLegalDecisionBtn" }
             ]
           },
@@ -1816,9 +1854,8 @@
           title: "Work out what was affected",
           text: "Line up HTTP, WAF and database evidence to see which data the attacker reached.",
           steps: [
-            { label: "Collect two of the HTTP, WAF and database records", done: p[1][0], page: "evidence", target: "#evidenceLogRows" },
-            { label: "Confirm which customer data was accessed", done: p[1][1], page: "evidence", target: "#evidenceLogRows" },
-            { label: "Brief the Incident Commander or Legal", done: p[1][2], page: "approvals", target: "#requestIsolationBtn" }
+            { label: "Collect the HTTP, WAF and database records", done: p[1][0], page: "evidence", target: "#evidenceLogRows" },
+            { label: "Open the SQL injection alert and escalate it to the Incident Commander", done: p[1][1], blocked: !p[1][0], page: "inbox", target: "#socInbox" }
           ]
         },
         {
@@ -1826,8 +1863,8 @@
           text: "Preserve evidence first, then stop the attack.",
           steps: [
             { label: "Snapshot the database to preserve evidence", done: p[2][0], page: "terminal", target: "#socCommandRun", prepare: prefill("snapshot db") },
-            { label: "Block the active SQL injection payload", done: p[2][1], page: "terminal", target: "#socCommandRun", prepare: prefill("block 198.51.100.24") },
-            { label: "Get the Incident Commander's approval", done: p[2][2], page: "approvals", target: "#approvalQueue" }
+            { label: "Block the active SQL injection payload", done: p[2][1], page: "terminal", target: "#socCommandRun", prepare: prefill("block sqli") },
+            { label: "The Incident Commander decides on containment", done: p[2][2], owner: "Incident Commander" }
           ]
         },
         {
@@ -1836,23 +1873,17 @@
           steps: [
             { label: "The AppSec Engineer tests the patch", done: p[3][0], owner: "AppSec Engineer" },
             { label: "The patch is approved for production", done: p[3][1], owner: "Incident Commander" },
-            { label: "Bring report readiness to 80% or more", done: p[3][2], page: "reportbuilder", target: "#reportChecklist" }
+            { label: "Bring report readiness to 80% or more", done: p[3][2], blocked: !state.patchDeployed, wait: "Unlocks after the patch is live.", page: "reportbuilder", target: "#reportChecklist" }
           ]
         }
       ];
     }
 
-    // Where the student is: the current objective (the first one not finished, never
-    // behind the saved objective step) and its next undone step.
+    // Where the student is: the first objective of this role that is not finished, and its next undone step.
     function missionPosition() {
       const objectives = missionObjectives();
-      let index;
-      if (state.role === "Incident Commander") {
-        index = objectives.findIndex(objective => objective.steps.some(step => !step.done));
-        if (index === -1) index = objectives.length - 1;
-      } else {
-        index = Math.min(state.objectiveStep, objectives.length - 1);
-      }
+      let index = objectives.findIndex(objective => objective.steps.some(step => !step.done));
+      if (index === -1) index = objectives.length - 1;
       const objective = objectives[index];
       const open = step => !step.done && !step.owner && !step.blocked;
       const next = objective.steps.find(open) || objective.steps.find(step => !step.done && step.owner) || objective.steps.find(step => !step.done) || null;
@@ -1908,11 +1939,16 @@
         renderPhase();
       }
       const position = missionPosition();
-      const { objectives, index, objective } = position;
-      if (objective.steps.every(step => step.done) && state.objectiveStep < objectives.length - 1) {
-        state.objectiveStep = index + 1;
-        logAction(`Objective complete: ${objective.title}`);
-        toast("Objective complete", `Next objective: ${objectives[state.objectiveStep].title}.`);
+      const { objectives, index } = position;
+      // Each role has its own objectives, so each remembers how far it got.
+      const seen = state.objectiveSeen[state.role] || 0;
+      if (index > seen) {
+        state.objectiveSeen[state.role] = index;
+        logAction(`Objective complete: ${objectives[index - 1].title}`);
+        toast("Objective complete", `Next objective: ${objectives[index].title}.`);
+      }
+      if (state.role === "SOC Analyst" && index > state.objectiveStep) {
+        state.objectiveStep = index;
         renderObjective();
         return;
       }
@@ -1941,7 +1977,7 @@
           const status = step.done ? "done" : isNext ? "next" : "todo";
           const where = step.owner
             ? `Another role's step. Use Switch role to play the ${escapeHtml(step.owner)}.`
-            : step.blocked ? "Unlocks once the step above is done."
+            : step.blocked ? step.wait || "Unlocks once the step above is done."
             : step.page ? `On the ${escapeHtml(pageName(step.page))} page` : "";
           // Only the next step gets a button, so there is one obvious thing to press.
           const button = isNext && !step.done && !step.owner && !step.blocked
@@ -1975,7 +2011,7 @@
           if (allDone) {
             body = `<span class="mission-bar-next"><b>All objectives done.</b> Finish the report and close the incident.</span>`;
           } else if (next && next.blocked) {
-            body = `<span class="mission-bar-next"><b>Waiting:</b> ${escapeHtml(next.label)} unlocks once the step before it is done.</span>`;
+            body = `<span class="mission-bar-next"><b>Waiting:</b> ${escapeHtml(next.label)}. ${escapeHtml(next.wait || "Unlocks once the step before it is done.")}</span>`;
           } else if (next && next.owner) {
             body = `<span class="mission-bar-next"><b>Waiting on the ${escapeHtml(next.owner)}:</b> ${escapeHtml(next.label)}. Use Switch role to play that part yourself.</span>`;
           } else if (next) {
@@ -1999,6 +2035,9 @@
     }
 
 
+    // About two and a half real minutes at normal speed.
+    const COMMAND_SLA_SECONDS = 420;
+
     function commanderConfidence() {
       return clamp(52 + state.evidence * .35 + (state.inboxStatuses.waf === "INVESTIGATING" ? 10 : 0), 35, 88);
     }
@@ -2006,7 +2045,7 @@
     function renderCommanderWarRoom() {
       if (!els.commanderDecisionActions) return;
       const confidence = Math.round(commanderConfidence());
-      const decisionSla = state.commanderSlaBreached ? "SLA BREACHED" : duration(Math.max(0, 180 - state.elapsedSeconds));
+      const decisionSla = state.commanderSlaBreached ? "SLA BREACHED" : !commandReady() ? "Starts at escalation" : duration(Math.max(0, COMMAND_SLA_SECONDS - state.commandSeconds));
       const containment = state.containmentTime !== null || state.appliedRecs.contain ? "IN PROGRESS" : "NOT STARTED";
       renderFigures(els.commandMetrics, [
         ["Decision SLA", decisionSla, state.commanderSlaBreached ? "bad" : ""],
@@ -2093,6 +2132,19 @@
       window.PageViews.mark("evidence", "case", { count: complete.length });
     }
 
+    // True, with the reason on screen, when a command action is not available yet.
+    function commandBlocked(action) {
+      if (!commandReady() && ["accept", "targeted", "blockip", "wait", "isolate"].includes(action)) {
+        toast("No command action yet", "Commander can monitor context, but SOC has not escalated an evidence-backed handoff.", "bad");
+        return true;
+      }
+      if (!state.commanderAccepted && ["targeted", "blockip", "wait", "isolate"].includes(action)) {
+        toast("Accept command first", "A containment decision requires command ownership.", "bad");
+        return true;
+      }
+      return false;
+    }
+
     function applyCommanderDecision(action) {
       if (action === "status") {
         markHandoffViewed("commander");
@@ -2133,14 +2185,7 @@
         renderMetrics();
         return;
       }
-      if (!commandReady() && ["accept", "targeted", "blockip", "wait", "isolate"].includes(action)) {
-        toast("No command action yet", "Commander can monitor context, but SOC has not escalated an evidence-backed handoff.", "bad");
-        return;
-      }
-      if (!state.commanderAccepted && ["targeted", "blockip", "wait", "isolate"].includes(action)) {
-        toast("Accept command first", "A containment decision requires command ownership.", "bad");
-        return;
-      }
+      if (commandBlocked(action)) return;
       if (action === "accept") {
         markHandoffViewed("commander");
         state.commanderAccepted = true;
@@ -2176,6 +2221,8 @@
         state.loss += 90000;
         state.containmentTime = state.elapsedSeconds;
         if (state.incidentClock.containedAt === null) state.incidentClock.containedAt = state.elapsedSeconds;
+        updateHandoff("appsec", "Commander isolated the portal and assigned AppSec to reproduce, patch, test, and request deployment.");
+        updateHandoff("legal", "Commander isolated the portal; legal assessment needed for confirmed DB access.");
         logAction("Approved full customer portal isolation", "Incident Commander");
         toast("Portal isolated", "Security improves sharply, but business impact rises.", "bad");
       }
@@ -2215,9 +2262,9 @@
       state.terminalLines.push(`analyst@soc> ${raw}`);
       logAction(`SOC terminal command: ${raw}`);
       if (command === "help") {
-        state.terminalLines.push("commands: timeline | search src_ip=\"198.51.100.24\" | WAFLogs | where SourceIP == \"198.51.100.24\" | DatabaseLogs | where records_read > 100 | block 198.51.100.24 | isolate web-01 | snapshot db");
+        state.terminalLines.push("commands: timeline | search src_ip=\"198.51.100.24\" | WAFLogs | where SourceIP == \"198.51.100.24\" | DatabaseLogs | where records_read > 100 | block sqli | block 198.51.100.24 | isolate web-01 | snapshot db");
       } else if (command === "timeline") {
-        state.terminalLines.push("09:12 WAF alert\n09:14 admin route probing\n09:17 SQLi payload succeeds\n09:20 users table queried\n09:27 possible admin login\n09:31 export attempt");
+        state.terminalLines.push("09:10:07 /admin/export probed, denied\n09:10:28 SQLi payload returns 200 and 48 KB\n09:10:35 WAF alert SQLI_GENERIC_17, monitor mode\n09:11:44 users table read, 247 rows\n09:19:22 customers report wrong profile data\n09:27:08 admin login failed");
         state.evidence = clamp(state.evidence + 5, 0, 100);
         state.attackerHold = Math.max(state.attackerHold, 20);
       } else if (scenarioRuntime && (command.startsWith("search ") || /^[a-z]+logs\b/i.test(raw.trim()) || raw.includes("|"))) {
@@ -2232,21 +2279,34 @@
         }
         syncRuntimeState();
       } else if (command.includes("block")) {
-        state.terminalLines.push("WAF rule promoted to BLOCK for source and SQLi pattern\nattacker switches IP but payload path is disrupted");
-        const runtimeEvents = scenarioRuntime ? scenarioRuntime.recordDefenderAction(command.includes("198.51.100.24") ? "block_ip" : "waf_block", { ip: "198.51.100.24" }) : [];
-        runtimeEvents.forEach(applyRuntimeEvent);
-        state.risk = clamp(state.risk - 10, 0, 100);
-        state.attackerHold = Math.max(state.attackerHold, 50);
-        state.containmentTime = state.elapsedSeconds;
-        state.score += 8;
+        const ip = command.match(/\d{1,3}(?:\.\d{1,3}){3}/)?.[0];
+        if (ip) {
+          // An address block stops one source; the rule that catches the payload is separate.
+          const repeat = state.terminalLines.some(line => line.startsWith(`${ip} blocked at the edge`));
+          const rule = state.appliedRecs.contain
+            ? "WAF rule SQLI_GENERIC_17 already blocks the payload from every address"
+            : "WAF rule SQLI_GENERIC_17 is still in monitor mode: the same payload gets through from any other address\nto stop the payload, run: block sqli";
+          state.terminalLines.push(repeat ? `${ip} is already blocked` : `${ip} blocked at the edge\n${rule}`);
+          if (!repeat && scenarioRuntime) scenarioRuntime.recordDefenderAction("block_ip", { ip }).forEach(applyRuntimeEvent);
+          if (!repeat && ip === "198.51.100.24") state.risk = clamp(state.risk - 4, 0, 100);
+        } else if (/sqli|payload|union/.test(command)) {
+          if (state.appliedRecs.contain) {
+            state.terminalLines.push("SQLI_GENERIC_17 is already in BLOCK mode");
+          } else {
+            state.terminalLines.push("SQLI_GENERIC_17 promoted to BLOCK on /customers\nmatching payloads are stopped from every address\nthe code is still vulnerable until AppSec patches it");
+            state.appliedRecs.contain = true;
+            if (scenarioRuntime) scenarioRuntime.recordDefenderAction("waf_block").forEach(applyRuntimeEvent);
+            state.risk = clamp(state.risk - 10, 0, 100);
+            state.attackerHold = Math.max(state.attackerHold, 50);
+            state.containmentTime = state.elapsedSeconds;
+            state.score += 8;
+          }
+        } else {
+          state.terminalLines.push("block what? try: block sqli, or block 198.51.100.24");
+        }
       } else if (command.includes("isolate")) {
-        state.terminalLines.push("web-01 isolation staged\nbusiness warning: customer portal may degrade");
-        const runtimeEvents = scenarioRuntime ? scenarioRuntime.recordDefenderAction("isolate_asset", { assetId: "customer-portal-prod" }) : [];
-        runtimeEvents.forEach(applyRuntimeEvent);
-        state.risk = clamp(state.risk - 12, 0, 100);
-        state.loss += 18000;
-        state.serviceHealth = clamp(state.serviceHealth - 12, 0, 100);
-        state.containmentTime = state.elapsedSeconds;
+        const request = requestPortalIsolation();
+        state.terminalLines.push(request ? `isolation takes the portal offline, so it needs the Incident Commander\nrequest ${request.id}: ${request.status}` : "isolation request refused: investigate the alert or collect evidence first");
       } else if (command.includes("snapshot")) {
         state.terminalLines.push("DB audit snapshot acquired\ncalculating SHA-256 with browser crypto... source=db-prod-01 collector=SOC");
         collectEvidence("E-005");
@@ -2256,6 +2316,7 @@
       } else {
         state.terminalLines.push("unknown command. type 'help'");
       }
+      syncRuntimeState();
       renderTerminal();
       renderMetrics();
       renderImpactMonitor();
@@ -2267,9 +2328,9 @@
       if (!els.evidenceLogRows) return;
       if (state.role === "AppSec Engineer") {
         renderEvidenceChain([
-          ["HTTP payload", state.appsecExploitReproduced, "GET /customers?id=12' UNION SELECT email,password_hash FROM users--"],
+          ["HTTP payload", state.appsecExploitReproduced, "GET /customers?id=12 UNION SELECT email,password_hash FROM users--"],
           ["Application trace", state.appsecTraceInspected, "req.query.id → query string → db.query()"],
-          ["Generated SQL", state.appsecRootCauseConfirmed, "SELECT * FROM customers WHERE id=12' UNION SELECT ..."],
+          ["Generated SQL", state.appsecRootCauseConfirmed, "SELECT name, email FROM customers WHERE id=12 UNION SELECT email,password_hash FROM users--"],
           ["Code diff", state.appsecPatchApplied, "PATCH-204 replaces concatenation with bound parameter."],
           ["Regression results", state.patchTested, "Normal lookup, invalid ID, and SQLi payload tests passed."]
         ], {
@@ -2595,7 +2656,6 @@
           state.evidence = clamp(state.evidence + 6, 0, 100);
           state.attackerHold = Math.max(state.attackerHold, 25);
           toast("Correct alert selected", "WAF alert moved to INVESTIGATING. Evidence +6%");
-          state.objectiveStep = Math.max(state.objectiveStep, 1);
         } else {
           state.attackerProgress = clamp(state.attackerProgress + 6, 0, 100);
           toast("False positive investigated", "Time spent here let attacker progress +6%.", "bad");
@@ -2615,10 +2675,14 @@
           renderEvidenceGame();
           return;
         }
+        if (state.inboxStatuses[alert.id] === "ESCALATED" || (alert.real && socEscalated())) {
+          toast("Already escalated", "The Incident Commander has this alert.", "warn");
+          return;
+        }
         state.inboxStatuses[alert.id] = "ESCALATED";
         if (alert.real && state.incidentClock.escalatedAt === null) state.incidentClock.escalatedAt = state.elapsedSeconds;
         if (alert.real) updateHandoff("commander", `SOC escalation: confidence ${Math.round(commanderConfidence())}% | 247 records potentially accessed.`);
-        state.approvals.push({ id: `APR-${String(42 + state.approvals.length).padStart(4, "0")}`, type: `${alert.title} escalation`, status: "pending", elapsed: 0, needsInfo: false, requester: state.user ? state.user.name : state.role, owner: "Incident Commander", evidenceAtRequest: state.evidence, reason: alert.detail });
+        state.approvals.push({ id: `APR-${String(42 + state.approvals.length).padStart(4, "0")}`, type: `${alert.title} escalation`, status: "pending", elapsed: 0, needsInfo: false, requester: state.user ? state.user.name : state.role, owner: "Incident Commander", escalation: alert.id, evidenceAttached: alert.real, evidenceAtRequest: state.evidence, reason: alert.detail });
         logAction(`Escalated SOC alert: ${alert.title}`);
         toast("Escalation created", "Incident Commander approval queue updated.");
       }
@@ -2723,7 +2787,7 @@
             ["Finding", "Suspected SQL injection"],
             ["Endpoint", "<code>GET /customers?id=</code>"],
             ["Source", "198.51.100.24"],
-            ["Observed payload", "<code>12' UNION SELECT email,password_hash FROM users--</code>"],
+            ["Observed payload", "<code>12 UNION SELECT email,password_hash FROM users--</code>"],
             ["SOC confidence", `${Math.round(commanderConfidence())}%`],
             ["Evidence attached", "WAF-1192, HTTP-8841, DB-8841"],
             ["Requested of you", "Reproduce the exploit, find the root cause, prepare the fix"],
@@ -2763,7 +2827,7 @@
       const pending = `<span class="is-muted">Not run</span>`;
       setHTML(els.appsecRepro, `<thead><tr><th scope="col">Compare</th><th scope="col">Normal request</th><th scope="col">Injected request</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Value of <code>id</code></th><td><code>12</code></td><td><code>12' UNION SELECT ...</code></td></tr>
+          <tr><th scope="row">Value of <code>id</code></th><td><code>12</code></td><td><code>12 UNION SELECT ...</code></td></tr>
           <tr><th scope="row">Response</th><td>${base ? "200 OK" : pending}</td><td>${hit ? "200 OK" : pending}</td></tr>
           <tr><th scope="row">Size</th><td>${base ? "11.2 KB" : pending}</td><td>${hit ? "48.2 KB (+37.0 KB)" : pending}</td></tr>
           <tr><th scope="row">Rows returned</th><td>${base ? "1 customer" : pending}</td><td>${hit ? "Rows from another table" : pending}</td></tr>
@@ -2776,7 +2840,7 @@
 40 | async function getCustomer(req, res) {
 41 |   const id = req.query.id;
 42 |   const query =
-43 |     "SELECT * FROM customers WHERE id = ?";
+43 |     "SELECT name, email FROM customers WHERE id = ?";
 44 |
 45 |   const rows = await db.execute(query, [id]);
 46 |   return res.json(rows);
@@ -2788,7 +2852,7 @@ Patch: parameterized query with bound id parameter.` :
 40 | async function getCustomer(req, res) {
 41 |   const id = req.query.id;
 42 |   const query =
-43 |     "SELECT * FROM customers WHERE id=" + id;
+43 |     "SELECT name, email FROM customers WHERE id=" + id;
 44 |
 45 |   const rows = await db.query(query);
 46 |   return res.json(rows);
@@ -2972,13 +3036,89 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       return `waiting ${String(Math.floor((item.elapsed || 0) / 60)).padStart(2, "0")}:${String((item.elapsed || 0) % 60).padStart(2, "0")}`;
     }
 
+    // SOC asks; only the Commander can take the portal offline. Returns the open request, or null if refused.
+    function requestPortalIsolation() {
+      const open = state.approvals.find(item => item.type === "Portal Isolation" && item.status !== "rejected");
+      if (open) {
+        toast("Already requested", `${open.id} is ${open.status}.`, "warn");
+        return open;
+      }
+      if (!(state.evidence >= 25 || state.collectedEvidence["E-003"] || state.inboxStatuses.waf === "INVESTIGATING")) {
+        toast("Approval blocked", "Collect or investigate at least one strong signal before requesting portal isolation.", "bad");
+        logAction("Portal isolation request blocked: insufficient evidence");
+        return null;
+      }
+      const item = { id: `APR-${String(42 + state.approvals.length).padStart(4, "0")}`, type: "Portal Isolation", status: "pending", elapsed: 0, requester: state.user ? state.user.name : state.role, owner: "Incident Commander", evidenceAttached: socScoped(), evidenceAtRequest: state.evidence, reason: "Block active exploitation path while preserving evidence and minimizing service impact.", impact: "Takes the customer portal offline until recovery." };
+      state.approvals.push(item);
+      logAction("Requested portal isolation approval");
+      toast("Isolation requested", "The Incident Commander decides on it.");
+      renderApprovals();
+      return item;
+    }
+
+    // The one way a request gets approved, from the list or from the review drawer. Approving does what was asked.
+    function approveRequest(item, note = "") {
+      if (state.role !== (item.owner || "Incident Commander")) return false;
+      if (!item.evidenceAttached) {
+        item.needsInfo = true;
+        item.status = "more information required";
+        logAction(`Approval blocked pending validated evidence for ${item.type}`, "Incident Commander");
+        toast("Approval blocked", "No validated evidence is attached yet. Ask SOC to attach it.", "bad");
+        return false;
+      }
+      if (item.type.includes("PATCH-204")) {
+        deployPatch();
+      } else if (/isolation/i.test(item.type)) {
+        const action = item.type.startsWith("Targeted") ? "targeted" : "isolate";
+        if (commandBlocked(action)) return false;
+        applyCommanderDecision(action);
+      } else if (item.escalation === "waf" && !state.commanderAccepted) {
+        if (commandBlocked("accept")) return false;
+        applyCommanderDecision("accept");
+      }
+      item.status = "approved";
+      item.needsInfo = false;
+      item.note = note || "Approved on current evidence.";
+      logAction(`Approved ${item.id || "request"}: ${item.type}. ${item.note}`, "Incident Commander");
+      return true;
+    }
+
+    function rejectRequest(item, note = "") {
+      if (state.role !== (item.owner || "Incident Commander")) return;
+      item.status = "rejected";
+      item.note = note || "Rejected due to insufficient confidence or business impact.";
+      // AppSec can send the patch again after a rejection.
+      if (item.type.includes("PATCH-204")) state.appsecDeploymentRequested = false;
+      logAction(`Rejected ${item.id || "request"}: ${item.type}. ${item.note}`, "Incident Commander");
+      toast("Request rejected", "The requester can see your decision.", "warn");
+    }
+
+    function deployPatch() {
+      if (state.patchDeployed) return;
+      state.patchDeployed = true;
+      if (scenarioRuntime) scenarioRuntime.recordDefenderAction("patch_deployed").forEach(applyRuntimeEvent);
+      if (state.incidentClock.recoveredAt === null) state.incidentClock.recoveredAt = state.elapsedSeconds;
+      updateHandoff("commander", "PATCH-204 approved; waiting for stable production monitoring window.");
+      updateHandoff("legal", "Remediation deployed; legal can include recovery status in disposition.");
+      state.risk = clamp(state.risk - 24, 0, 100);
+      state.serviceHealth = clamp(state.serviceHealth - 3, 0, 100);
+    }
+
+    function refreshAfterDecision() {
+      syncRuntimeState();
+      renderApprovals();
+      renderMetrics();
+      renderCommanderWarRoom();
+      renderReportBuilder();
+    }
+
     function renderApprovals() {
       if (!els.approvalQueue) return;
-      if (state.role === "Incident Commander" && !state.approvals.length) {
-        state.approvals.push({ id: "APR-0042", type: "Targeted Portal Isolation", status: "pending", elapsed: 0, needsInfo: false, requester: "Maya Chen — SOC Analyst", owner: "Incident Commander", evidenceAtRequest: Math.max(72, state.evidence), reason: "Active exploitation suspected; DB read anomaly observed; full exfiltration remains unconfirmed.", impact: "Portal degraded; ~120 customers may see slower responses; estimated downtime 8-12 min." });
-      }
       const changed = setHTML(els.approvalQueue, state.approvals.length ? state.approvals.map((item, index) => {
         const closed = ["approved", "rejected"].includes(item.status);
+        const owner = item.owner || "Incident Commander";
+        const mine = state.role === owner;
+        const canAttach = !mine && owner === "Incident Commander" && !item.evidenceAttached;
         const evidence = item.evidenceAttached ? "Attached" : item.needsInfo ? "Needed before approval: WAF, HTTP or DB records" : "None validated yet";
         return `<li class="approval">
           <div class="approval-head">
@@ -2992,20 +3132,20 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
             ["Requested by", String(item.requester || (state.user ? state.user.name : state.role)).replace(" — ", ", ")],
             ["Decided by", item.owner || "Incident Commander"]
           ])}</dl>
-          ${closed ? "" : `<div class="actions">
+          ${closed ? "" : mine ? `<div class="actions">
             <button class="btn primary" data-review-approval="${index}" type="button">Review decision</button>
             <button class="btn" data-approve="${index}" type="button">Approve</button>
             <button class="btn" data-reject="${index}" type="button">Reject</button>
-            ${item.evidenceAttached ? "" : `<button class="btn ghost" data-attach-evidence="${index}" type="button">Attach evidence</button>`}
             ${item.needsInfo ? "" : `<button class="btn ghost" data-more-info="${index}" type="button">Ask for more information</button>`}
-          </div>`}
+          </div>` : `<p class="small">Waiting for ${owner === "Legal/Compliance" ? "Legal/Compliance" : "the Incident Commander"} to decide. Use Switch role to play that part.</p>
+          ${canAttach ? `<div class="actions"><button class="btn" data-attach-evidence="${index}" type="button">Attach evidence</button></div>` : ""}`}
         </li>`;
       }).join("") : `<li class="empty">No requests yet. ${state.role === "SOC Analyst" ? "Use the buttons above to ask the Incident Commander or Legal for a decision." : "They appear here when another role needs a decision."}</li>`);
       els.approvalQueue.querySelectorAll("[data-approval-clock]").forEach(clock => setText(clock, approvalClock(state.approvals[Number(clock.dataset.approvalClock)])));
       if (!changed) return;
       els.approvalQueue.querySelectorAll("[data-review-approval]").forEach(button => button.addEventListener("click", () => {
         const item = state.approvals[Number(button.dataset.reviewApproval)];
-        openDrawer("Approve containment", `<p>${item.type}. ${item.reason || ""}</p>
+        openDrawer("Review decision", `<p>${item.type}. ${item.reason || ""}</p>
           <dl class="kv">${kvRows([
             ["Request", item.id || "No number"],
             ["Security benefit", "High"],
@@ -3016,12 +3156,9 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
           <div class="login-field"><label for="commanderDecisionNote">Commander note</label><input id="commanderDecisionNote" placeholder="Reason for decision"></div>
           <div class="actions"><button class="btn primary" id="confirmApproveDecision" type="button">Approve</button><button class="btn" id="confirmMoreEvidence" type="button">Request more evidence</button><button class="btn ghost" id="confirmRejectDecision" type="button">Reject</button></div>`);
         $("confirmApproveDecision").addEventListener("click", () => {
-          item.status = "approved";
-          item.note = $("commanderDecisionNote").value || "Approved targeted containment based on current confidence.";
-          applyCommanderDecision("targeted");
-          logAction(`Approved ${item.id}: ${item.note}`, "Incident Commander");
+          approveRequest(item, $("commanderDecisionNote").value);
           closeDrawer();
-          renderApprovals();
+          refreshAfterDecision();
         });
         $("confirmMoreEvidence").addEventListener("click", () => {
           item.status = "more information required";
@@ -3033,17 +3170,20 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
           renderApprovals();
         });
         $("confirmRejectDecision").addEventListener("click", () => {
-          item.status = "rejected";
-          item.note = $("commanderDecisionNote").value || "Rejected due to insufficient confidence or business impact.";
-          logAction(`Rejected ${item.id}: ${item.note}`, "Incident Commander");
+          rejectRequest(item, $("commanderDecisionNote").value);
           closeDrawer();
-          renderApprovals();
+          refreshAfterDecision();
         });
       }));
       els.approvalQueue.querySelectorAll("[data-attach-evidence]").forEach(button => button.addEventListener("click", () => {
         const item = state.approvals[Number(button.dataset.attachEvidence)];
+        if (!Object.keys(state.collectedEvidence).length) {
+          toast("No evidence to attach", "Collect a record in the Evidence Center first.", "bad");
+          return;
+        }
         item.evidenceAttached = true;
         item.needsInfo = false;
+        item.status = "pending";
         logAction(`Evidence attached to approval: ${item.type}`);
         toast("Evidence attached", "Commander confidence improved.");
         renderApprovals();
@@ -3057,42 +3197,12 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         renderApprovals();
       }));
       els.approvalQueue.querySelectorAll("[data-approve]").forEach(button => button.addEventListener("click", () => {
-        const item = state.approvals[Number(button.dataset.approve)];
-        if (state.role === "Incident Commander" && !item.evidenceAttached) {
-          item.needsInfo = true;
-          item.status = "more information required";
-          logAction(`Approval blocked pending validated evidence for ${item.type}`, "Incident Commander");
-          toast("Approval blocked", "No validated evidence is attached yet.", "bad");
-          renderApprovals();
-          renderCommanderWarRoom();
-          renderReportBuilder();
-          return;
-        }
-        item.status = "approved";
-        if (item.type.includes("PATCH-204")) {
-          state.patchDeployed = true;
-          if (scenarioRuntime) scenarioRuntime.recordDefenderAction("patch_deployed").forEach(applyRuntimeEvent);
-          if (state.incidentClock.recoveredAt === null) state.incidentClock.recoveredAt = state.elapsedSeconds;
-          updateHandoff("commander", "PATCH-204 approved; waiting for stable production monitoring window.");
-          updateHandoff("legal", "Remediation deployed; legal can include recovery status in disposition.");
-          state.risk = clamp(state.risk - 14, 0, 100);
-          state.serviceHealth = clamp(state.serviceHealth - 3, 0, 100);
-          logAction("PATCH-204 deployment approved by Incident Commander", "Incident Commander");
-        }
-        state.risk = clamp(state.risk - 10, 0, 100);
-        state.loss += item.type.includes("isolation") ? 12000 : 0;
-        state.containmentTime = state.elapsedSeconds;
-        logAction(`Approval granted: ${item.type}`);
-        renderApprovals();
-        renderMetrics();
-        renderCommanderWarRoom();
-        renderReportBuilder();
+        approveRequest(state.approvals[Number(button.dataset.approve)]);
+        refreshAfterDecision();
       }));
       els.approvalQueue.querySelectorAll("[data-reject]").forEach(button => button.addEventListener("click", () => {
-        state.approvals[Number(button.dataset.reject)].status = "rejected";
-        logAction(`Approval rejected: ${state.approvals[Number(button.dataset.reject)].type}`);
-        toast("Request rejected", "Containment decision confidence reduced.", "bad");
-        renderApprovals();
+        rejectRequest(state.approvals[Number(button.dataset.reject)]);
+        refreshAfterDecision();
       }));
     }
 
@@ -3162,8 +3272,6 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         if (id === "E-008") updateHandoff("legal", "Customer-impact signal added; external exfiltration still not established.");
         if (id === "E-005" && (state.collectedEvidence["E-007"] || state.collectedEvidence["E-008"])) state.recordsExposed = 247;
         if ((id === "E-007" || id === "E-008") && state.collectedEvidence["E-005"]) state.recordsExposed = 247;
-        if (["E-003", "E-004"].includes(id)) state.objectiveStep = Math.max(state.objectiveStep, 1);
-        if (["E-005", "E-006"].includes(id)) state.objectiveStep = Math.max(state.objectiveStep, 2);
       } else {
         state.evidence = clamp(state.evidence - 2, 0, 100);
         state.score -= 3;
@@ -3438,7 +3546,9 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       state.approvals.forEach(item => {
         if (item.status === "pending") item.elapsed = (item.elapsed || 0) + Math.max(1, Math.round(7 * state.demoSpeed));
       });
-      if (state.role === "Incident Commander" && !state.commandDecision && !state.commanderSlaBreached && state.elapsedSeconds >= 180) {
+      const commandDue = state.role === "Incident Commander" && commandReady() && !state.commandDecision;
+      if (commandDue) state.commandSeconds += Math.max(1, Math.round(7 * state.demoSpeed));
+      if (commandDue && !state.commanderSlaBreached && state.commandSeconds >= COMMAND_SLA_SECONDS) {
         state.commanderSlaBreached = true;
         state.risk = clamp(state.risk + 6, 0, 100);
         state.score -= 6;
@@ -3537,7 +3647,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
           ["Assess business impact", state.evidence >= 20 || state.approvals.length > 0],
           ["Decide containment", state.commandDecision || state.containmentTime !== null],
           ["Coordinate stakeholders", Object.keys(state.commandComms).length >= 2],
-          ["Authorize recovery", state.patchDeployed || state.phase >= 3],
+          ["Authorize recovery", state.recoveryAuthorized],
           ["Executive closure", state.reportReadiness >= 80]
         ],
         "AppSec Engineer": () => [
@@ -3617,7 +3727,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
           },
           "App Trace": {
             explain: "Application request flow from HTTP parameter to database execution.",
-            log: state.appsecTraceInspected ? "GET /customers?id=12' UNION SELECT ... -> req.query.id -> query string -> db.query(query)" : "Trace unavailable until code inspection runs."
+            log: state.appsecTraceInspected ? "GET /customers?id=12 UNION SELECT ... -> req.query.id -> query string -> db.query(query)" : "Trace unavailable until code inspection runs."
           },
           "DB Query": {
             explain: "Generated query behavior observed during safe exploit reproduction.",
@@ -3933,7 +4043,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
           openDrawer("SOC → APPSEC HANDOFF", `<div class="report-section"><strong>Finding</strong><span>Suspected SQL injection</span></div>
             <div class="report-section"><strong>Affected endpoint</strong><span>GET /customers?id=</span></div>
             <div class="report-section"><strong>Source</strong><span>198.51.100.24</span></div>
-            <div class="report-section"><strong>Observed payload</strong><span>12' UNION SELECT email,password_hash FROM users--</span></div>
+            <div class="report-section"><strong>Observed payload</strong><span>12 UNION SELECT email,password_hash FROM users--</span></div>
             <div class="report-section"><strong>SOC confidence</strong><span>${Math.round(commanderConfidence())}%</span></div>
             <div class="report-section"><strong>Evidence attached</strong><span>WAF-1192, HTTP-8841, DB-8841</span></div>
             <div class="report-section"><strong>Requested action</strong><span>Reproduce exploit, identify root cause, prepare remediation, and request deployment approval.</span></div>
@@ -4160,7 +4270,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
         onToggle: on => { state.evidence = clamp(state.evidence + (on ? 3 : -3), 0, 100); },
         items: [
           { label: "Incident classification", done: state.loggedIn, page: "inbox", missing: "classify the SOC alert" },
-          { label: "Timeline", done: state.terminalLines.some(line => line.includes("09:12 WAF")) || state.phase > 0 || state.actionTimeline.length > 2, page: "warroom", missing: "run timeline or record actions" },
+          { label: "Timeline", done: state.terminalLines.some(line => line.includes("WAF alert SQLI_GENERIC_17")) || state.phase > 0 || state.actionTimeline.length > 2, page: "warroom", missing: "run timeline or record actions" },
           { label: "Attack vector", done: state.evidence >= 25 || state.collectedEvidence["E-003"], page: "evidence", evidenceId: "E-003", missing: "collect HTTP exploit evidence" },
           { label: "Affected assets", done: state.attackerProgress >= 20 || state.collectedEvidence["E-005"], page: "evidence", evidenceId: "E-005", missing: "confirm DB/application impact" },
           { label: "Data exposure", done: state.recordsExposed !== null || state.evidence >= 55, page: "evidence", evidenceId: "E-008", missing: "collect DB/egress/customer evidence" },
@@ -4814,6 +4924,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       state.inboxStatuses = {};
       state.selectedEvidenceRow = null;
       state.objectiveStep = 0;
+      state.objectiveSeen = {};
       state.reportReadiness = 0;
       state.attackerProgress = 0;
       state.stageIndex = 0;
@@ -4867,6 +4978,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       state.commandDecision = null;
       state.commandComms = {};
       state.commanderSlaBreached = false;
+      state.commandSeconds = 0;
       state.appsecHandoffAccepted = false;
       state.appsecBaselineRun = false;
       state.appsecExploitReproduced = false;
@@ -4883,6 +4995,9 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> query string -> db.query(
       state.legalAuthorityNotification = "PENDING";
       state.legalSubjectNotification = "PENDING";
       state.legalRationale = "";
+      state.legalDraft = "";
+      if (els.legalRationale) els.legalRationale.value = "";
+      if (els.legalDecision) els.legalDecision.textContent = "";
       state.legalDecisionRecorded = false;
       state.legalClockStartedAt = null;
       state.legalComms = {};
@@ -5498,7 +5613,7 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
       }
       state.appsecDeploymentRequested = true;
       updateHandoff("commander", "AppSec requests deployment approval: PATCH-204, 3/3 tests passed, rollback ready.");
-      if (!state.approvals.some(item => item.type === "PATCH-204 Production Deployment")) {
+      if (!state.approvals.some(item => item.type === "PATCH-204 Production Deployment" && item.status !== "rejected")) {
         state.approvals.push({ id: `APR-${String(42 + state.approvals.length).padStart(4, "0")}`, type: "PATCH-204 Production Deployment", status: "pending", elapsed: 0, needsInfo: false, requester: state.user ? state.user.name : "AppSec Engineer", owner: "Incident Commander", evidenceAttached: true, evidenceAtRequest: state.evidence, reason: "Parameterized query patch passed AppSec regression tests for /customers.", impact: "Low disruption deployment; monitor customer lookup and error rate for 15 minutes." });
       }
       logAction("AppSec requested production deployment approval for PATCH-204");
@@ -5556,6 +5671,10 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
       renderPhases();
       renderReportBuilder();
     });
+    if (els.legalRationale) els.legalRationale.addEventListener("input", () => {
+      state.legalDraft = els.legalRationale.value;
+      renderObjective();
+    });
     if (els.recordLegalDecisionBtn) els.recordLegalDecisionBtn.addEventListener("click", () => {
       if (!state.legalExposureSaved) {
         toast("Decision blocked", "Save exposure assessment before recording notification decision.", "bad");
@@ -5572,6 +5691,12 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
       state.legalSubjectNotification = "PENDING";
       state.legalRationale = rationale;
       state.legalDecisionRecorded = true;
+      // Recording the decision also answers SOC's open request for a legal review.
+      state.approvals.filter(item => item.owner === "Legal/Compliance" && item.status !== "approved").forEach(item => {
+        item.status = "approved";
+        item.needsInfo = false;
+        item.note = rationale;
+      });
       if (state.legalClockStartedAt === null) state.legalClockStartedAt = state.elapsedSeconds;
       state.score += 12;
       logAction("Legal recorded notification decision and rationale", "Legal/Compliance");
@@ -5584,19 +5709,11 @@ Finding: user-controlled input reaches SQL execution without parameterization.</
       renderReportBuilder();
     });
     els.requestIsolationBtn.addEventListener("click", () => {
-      const hasMinimumContext = state.evidence >= 25 || state.collectedEvidence["E-003"] || state.inboxStatuses.waf === "INVESTIGATING";
-      if (!hasMinimumContext) {
-        toast("Approval blocked", "Collect or investigate at least one strong signal before requesting portal isolation.", "bad");
-        logAction("Portal isolation request blocked: insufficient evidence");
-        showPage("evidence");
-        state.highlightEvidenceId = "E-003";
-        state.selectedEvidenceRow = "E-003";
-        renderEvidenceGame();
-        return;
-      }
-      state.approvals.push({ id: `APR-${String(42 + state.approvals.length).padStart(4, "0")}`, type: "Portal Isolation", status: "pending", elapsed: 0, requester: state.user ? state.user.name : state.role, owner: "Incident Commander", evidenceAtRequest: state.evidence, reason: "Block active exploitation path while preserving evidence and minimizing service impact." });
-      logAction("Requested portal isolation approval");
-      renderApprovals();
+      if (requestPortalIsolation()) return;
+      state.highlightEvidenceId = "E-003";
+      state.selectedEvidenceRow = "E-003";
+      showPage("evidence");
+      renderEvidenceGame();
     });
     els.requestLegalBtn.addEventListener("click", () => {
       state.approvals.push({ id: `APR-${String(42 + state.approvals.length).padStart(4, "0")}`, type: "Legal Notification Review", status: "pending", elapsed: 0, requester: state.user ? state.user.name : state.role, owner: "Legal/Compliance", evidenceAtRequest: state.evidence, reason: "Determine whether available evidence triggers notification workflow." });

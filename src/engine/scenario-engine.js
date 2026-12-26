@@ -147,9 +147,9 @@
         affectedFields: ["name", "email", "phone", "password_hash"],
         disabledTelemetry: ["egress packet capture for db-prod-01"],
         timeline: [
-          ["09:08", "Reconnaissance", "Attacker probed /customers and /admin/export"],
+          ["09:10", "Reconnaissance", "Attacker probed /customers and /admin/export"],
           ["09:10", "Initial Access", "SQL injection payload returned abnormal response size"],
-          ["09:13", "Collection", "247 rows queried through web_portal_ro"],
+          ["09:11", "Collection", "247 rows queried through web_portal_ro"],
           ["09:17", "Persistence", "Attacker attempted lightweight web session persistence"],
           ["09:28", "Defense Evasion", "Attacker prepared alternate source IP"]
         ]
@@ -1005,6 +1005,15 @@
       });
     }
 
+    // Our own progress is shown as a response stage; attacker events no longer move it back.
+    const RESPONSE_STAGES = ["Containment", "Remediation"];
+    function setAttackerStage(stage) {
+      if (!RESPONSE_STAGES.includes(attacker.stage)) attacker.stage = stage;
+    }
+    function setResponseStage(stage) {
+      if (RESPONSE_STAGES.indexOf(stage) > RESPONSE_STAGES.indexOf(attacker.stage)) attacker.stage = stage;
+    }
+
     function recordDefenderAction(type, detail = {}) {
       const action = { type, detail, time: new Date().toISOString() };
       defenderActions.push(action);
@@ -1012,8 +1021,10 @@
       const asset = id => assets.find(item => item.id === id);
       const service = id => services.find(item => item.id === id);
 
-      if (type === "block_ip") {
-        attacker.stage = "Defense Evasion";
+      // Blocking an address only makes the attacker move if it is the one in use and another is left.
+      const spareIps = (groundTruth.attackerIPs || []).length - 1 - (attacker.infrastructureIndex || 0);
+      if (type === "block_ip" && spareIps > 0 && (!detail.ip || detail.ip === attacker.currentIp)) {
+        setAttackerStage("Defense Evasion");
         attacker.infrastructureIndex = Math.min((attacker.infrastructureIndex || 0) + 1, (groundTruth.attackerIPs || []).length - 1);
         attacker.currentIp = groundTruth.attackerIPs?.[attacker.infrastructureIndex] || attacker.currentIp;
         events.push({
@@ -1031,7 +1042,7 @@
           dst_ip: "10.20.4.17",
           username: "anonymous",
           event_type: "waf_alert",
-          action: "monitor",
+          action: asset("edge-waf-02")?.securityState === "Blocking" ? "blocked" : "monitor",
           severity: "HIGH",
           uri: "/customers?id=12%20UNION%20SELECT",
           summary: "New source IP using similar SQLi payload after source-only block",
@@ -1040,14 +1051,13 @@
       }
 
       if (type === "waf_block") {
-        attacker.stage = "Command and Control";
+        setResponseStage("Containment");
         const waf = asset("edge-waf-02");
         if (waf) waf.securityState = "Blocking";
         events.push({ id: "waf-block-active", severity: "MEDIUM", title: "WAF containment active", message: "SQLi payload success dropped sharply, but follow-on credential use still needs review." });
       }
 
       if (type === "rotate_db_credential") {
-        attacker.stage = "Credential Access";
         const db = asset("db-prod-01");
         const portal = service("portal");
         if (db) db.securityState = "Credential Rotated";
@@ -1074,12 +1084,12 @@
           portal.health = Math.max(12, portal.health - 60);
           portal.businessImpact = "High";
         }
-        attacker.stage = "Impact";
+        setResponseStage("Containment");
         events.push({ id: "asset-isolated", severity: "CRITICAL", title: "Asset isolated", message: "Attacker access is reduced, but service availability and some live forensic visibility are lost." });
       }
 
       if (type === "patch_deployed") {
-        attacker.stage = "Impact";
+        setResponseStage("Remediation");
         const portal = service("portal");
         if (portal) {
           portal.status = portal.health < 90 ? "Recovering" : "Healthy";
@@ -1097,17 +1107,17 @@
       const elapsed = Number(context.elapsedSeconds || 0);
       if (elapsed > 120 && !eventFlags.collection && !defenderActions.some(action => action.type === "waf_block" || action.type === "isolate_asset")) {
         eventFlags.collection = true;
-        attacker.stage = "Collection";
+        setAttackerStage("Collection");
         events.push({ id: "attacker-collection", severity: "HIGH", title: "Attacker progressed to collection", message: "The attacker is attempting broader table enumeration while containment remains incomplete." });
       }
       if (elapsed > 220 && !eventFlags.persistence && attacker.persistenceActive && !defenderActions.some(action => action.type === "patch_deployed")) {
         eventFlags.persistence = true;
-        attacker.stage = "Persistence";
+        setAttackerStage("Persistence");
         events.push({ id: "attacker-persistence", severity: "HIGH", title: "Possible persistence activity", message: "Application session anomalies suggest the attacker may be preserving access." });
       }
       if (elapsed > 320 && !eventFlags.antiForensics && difficulty.label === "Expert") {
         eventFlags.antiForensics = true;
-        attacker.stage = "Defense Evasion";
+        setAttackerStage("Defense Evasion");
         events.push({ id: "anti-forensics", severity: "HIGH", title: "Telemetry quality degraded", message: "Clock skew and log gaps make exact reconstruction harder." });
       }
       return events;

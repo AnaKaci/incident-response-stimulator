@@ -102,7 +102,7 @@
       </div>
       <dl class="case-facts">
         <div><dt>Elapsed</dt><dd class="incident-clock" id="incidentTimer">00:00</dd></div>
-        <div><dt>Attacker stage</dt><dd class="attacker-stage" id="attackerStage">RECON</dd></div>
+        <div><dt>Incident stage</dt><dd class="attacker-stage" id="attackerStage">RECON</dd></div>
       </dl>
       <div class="sim-controls" aria-label="Simulation controls">
         <button class="btn ghost" id="pauseSimulationBtn" type="button">Pause simulation</button>
@@ -278,7 +278,7 @@
             <div class="view-tabs" data-view-tabs="assets" aria-label="Assets views">
               <button data-view-tab="services">Services</button>
               <button data-view-tab="systems">Systems</button>
-              <button data-view-tab="contain">Contain</button>
+              <button data-view-tab="contain" data-view-roles="soc commander">Contain</button>
               <button data-view-tab="tasks">Tasks</button>
             </div>
             <div data-pane="assets:services">
@@ -288,7 +288,7 @@
               <div class="table-scroll"><table class="data-table" id="assetStateGrid"></table></div>
             </div>
             <div data-pane="assets:contain">
-              <p class="pane-lead">Each action takes effect straight away and shows up in service health.</p>
+              <p class="pane-lead">Actions take effect straight away and show up in service health. The SOC Analyst has to request portal isolation.</p>
               <div class="option-list" id="containmentActionGrid"></div>
             </div>
             <div data-pane="assets:tasks">
@@ -385,7 +385,7 @@
         <div class="page-section" data-page-section="approvals">
           <section class="panel simulation-card">
             <h2>Approval Workflow</h2>
-            <p class="small">SOC can request high-impact actions; Incident Commander can approve or reject.</p>
+            <p class="small">SOC requests high-impact actions. The Incident Commander approves or rejects them.</p>
             <div class="request-row analyst-only">
               <span>Need a decision from another role?</span>
               <button class="btn primary" id="requestIsolationBtn" type="button">Request portal isolation</button>

@@ -145,6 +145,7 @@
             <div>
               <dt>Contain</dt>
               <dd>
+                <button class="query-chip" type="button" data-terminal-command="block sqli">block sqli</button>
                 <button class="query-chip" type="button" data-terminal-command="block 198.51.100.24">block 198.51.100.24</button>
                 <button class="query-chip" type="button" data-terminal-command="isolate web-01">isolate web-01</button>
               </dd>
