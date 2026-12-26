@@ -490,7 +490,7 @@
     let phases = activeCase.story;
 
     function useCase(id) {
-      activeCase = id === phishingCase.id ? phishingCase : sqlInjectionCase;
+      activeCase = [phishingCase, ransomwareCase].find(item => item.id === id) || sqlInjectionCase;
       ({ lesson, story: phases, evidenceRows: evidenceGameRows, inboxAlerts, savedSearches, investigations } = activeCase);
       document.querySelectorAll("[data-case-only]").forEach(item => { item.hidden = item.dataset.caseOnly !== activeCase.id; });
       setText($("caseTarget"), activeCase.target);
@@ -499,7 +499,6 @@
       $("ruleQuery").placeholder = lesson.detection.placeholder;
       setText($("realCaseTitle"), `Real case: ${lesson.realCase.name}`);
       setText($("realCaseLead"), lesson.realCase.lead);
-      ["lockoutFeedback", "victimFeedback"].forEach(name => setHTML($(name), ""));
     }
 
     // The pages a role can open in the running scenario.
@@ -1062,7 +1061,7 @@
     function formatSiemCell(row, field) {
       const value = row[field] ?? row[field.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)] ?? "";
       const pivotable = ["src_ip", "username", "hostname", "session_id", "uri"].includes(field) && value && value !== "n/a";
-      if (!pivotable) return escapeHtml(field === "timestamp" && value ? value.replace("2026-08-25T", "").replace(".000Z", "Z") : value);
+      if (!pivotable) return escapeHtml(field === "timestamp" && value ? value.replace("2026-08-25T", "").replace("2026-08-24T", "Yesterday ").replace(".000Z", "Z") : value);
       return `<button class="pivot-link" type="button" data-pivot-field="${escapeHtml(field)}" data-pivot-value="${escapeHtml(value)}">${escapeHtml(value)}</button>`;
     }
 
@@ -1275,8 +1274,8 @@
       if (!scenarioRuntime) return;
       if (!["SOC Analyst", "Incident Commander"].includes(state.role)) return;
       // The Commander's containment is one decision, whichever page it is made on.
-      if (action === "open_response") return showPage("response");
-      const decision = { waf_block: "targeted", block_ip: "blockip", isolate_asset: "isolate", contain_account: "targeted", password_only: "blockip", email_shutdown: "isolate" }[action];
+      if (action.startsWith("open_")) return showPage(action.slice(5));
+      const decision = { waf_block: "targeted", block_ip: "blockip", isolate_asset: "isolate", contain_account: "targeted", password_only: "blockip", email_shutdown: "isolate", contain_servers: "targeted", supplier_only: "blockip", network_shutdown: "isolate" }[action];
       if (state.role === "Incident Commander" && decision) {
         applyCommanderDecision(decision);
         syncRuntimeState();
@@ -1779,6 +1778,7 @@
       els.loss.textContent = state.loss > 250000 ? "High" : state.loss > 50000 ? "Medium" : "Low";
       els.assetsAffected.textContent = String(1 + Math.floor(state.attackerProgress / 34));
       els.recordsExposed.textContent = dataAccessStatus();
+      setText($("recordsExposedLabel"), activeCase.recordsLabel || "Records accessed");
       els.recordsExposed.className = `is-${statusTone(els.recordsExposed.textContent)}`;
       els.riskBar.style.width = `${state.risk}%`;
       els.evidenceBar.style.width = `${state.evidence}%`;
@@ -2204,7 +2204,7 @@
       renderFigures(els.commandMetrics, [
         ["Decision SLA", decisionSla, state.commanderSlaBreached ? "bad" : ""],
         ["Containment", containment],
-        ["Business impact", state.loss > 120000 ? "HIGH" : state.loss > 20000 ? "MEDIUM" : "LOW"],
+        ["Business impact", activeCase.businessImpact ? activeCase.businessImpact() : state.loss > 120000 ? "HIGH" : state.loss > 20000 ? "MEDIUM" : "LOW"],
         ["Data access", state.recordsExposed === null ? "SUSPECTED" : "CONFIRMED"],
         ["Severity", "HIGH"],
         ["Customer impact", state.recordsExposed === null ? "Under review" : "ELEVATED"],
@@ -2325,8 +2325,8 @@
       }
       if (action === "support-watch") {
         state.supportComplaints += 1;
-        logAction(activeCase.commanderOptions ? "Commander asked finance to watch payment changes" : "Commander asked Support to monitor profile-data complaints", "Incident Commander");
-        toast(activeCase.commanderOptions ? "Finance is watching payments" : "Support monitoring active", "Customer-impact updates will be easier to interpret.");
+        logAction(activeCase.watchText ? activeCase.watchText[0] : "Commander asked Support to monitor profile-data complaints", "Incident Commander");
+        toast(activeCase.watchText ? activeCase.watchText[1] : "Support monitoring active", "Customer-impact updates will be easier to interpret.");
         renderCommanderWarRoom();
         return;
       }
@@ -3094,7 +3094,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
         ["Personal data", personalData],
         ["Data subjects", subjects],
         ["Regulatory clock", clock.replace(" left", "")],
-        [activeCase.objectives ? "People in the file" : "Records accessed", state.recordsExposed === null ? "UNCONFIRMED" : state.recordsExposed.toLocaleString()],
+        [activeCase.recordsLabel || "Records accessed", state.recordsExposed === null ? "UNCONFIRMED" : state.recordsExposed.toLocaleString()],
         ["Authority notification", state.legalAuthorityNotification],
         ["Evidence", state.legalDecisionRecorded ? "SUFFICIENT" : state.legalExposureSaved ? "PARTIAL" : "LOW"],
         ["Communications", Object.keys(state.legalComms).length >= 2 ? "REVIEWED" : state.legalComms.support ? "APPROVED" : "NOT APPROVED"]
@@ -3910,7 +3910,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
       </div>`).join("");
       const light = (tone, text) => `<span class="state is-${tone}">${text}</span>`;
       setHTML(els.statusLights, kvRows([
-        [activeCase.objectives ? "Account" : "Portal", state.risk > 70 ? light("bad", "Degraded") : state.risk > 35 ? light("warn", "At risk") : light("good", "Stable")],
+        [activeCase.healthLabel || "Portal", state.risk > 70 ? light("bad", "Degraded") : state.risk > 35 ? light("warn", "At risk") : light("good", "Stable")],
         ["Evidence", state.evidence < 25 ? light("bad", "Weak") : state.evidence < 55 ? light("warn", "Improving") : light("good", "Strong")],
         ["Response", state.score < 0 ? light("bad", "Poor") : state.score < 20 ? light("warn", "Forming") : light("good", "Coordinated")]
       ]));
@@ -4600,7 +4600,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
           <h4>Timeline</h4>
           <p>${dynamicTimeline || "No live actions recorded yet."}</p>
           <h4>Actions taken</h4>
-          <p>${state.history.length ? state.history.map(item => item.choice).join("; ") : activeCase.objectives ? Object.keys(state.accountActions).length ? activeCase.lockoutActions.filter(item => state.accountActions[item[0]]).map(item => item[1]).join("; ") : "Nothing has been changed on the account yet." : "No major response decisions recorded yet."}</p>
+          <p>${state.history.length ? state.history.map(item => item.choice).join("; ") : activeCase.objectives ? Object.keys(state.accountActions).length ? activeCase.lockoutActions.filter(item => state.accountActions[item[0]]).map(item => item[1]).join("; ") : activeCase.nothingDone : "No major response decisions recorded yet."}</p>
           <h4>Recommended next step</h4>
           <p>${state.evidence < 50 ? "Preserve more evidence before final legal or executive sign-off." : state.risk > 45 ? "Prioritize containment validation and monitoring." : "Proceed to final review, lessons learned, and durable remediation tracking."}</p>
         </div>`;
@@ -4649,7 +4649,8 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
       reportbuilder: "report",
       realcase: "real-case",
       detection: "detection-lab",
-      response: "account-response"
+      response: "account-response",
+      recovery: "system-recovery"
     };
     const SLUG_PAGES = Object.fromEntries(Object.entries(PAGE_SLUGS).map(([page, slug]) => [slug, page]));
     let restoringFromHistory = false;
@@ -4762,7 +4763,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
       if (page === "warroom" && state.role === "AppSec Engineer") renderAppSec();
       // Step-by-step pages open on the step that is due, not where they were last left.
       if (previousPage !== page && page === "appsec") window.PageViews.show("appsec", currentStep(appsecSteps()).view);
-      if (previousPage !== page && page === "response") window.PageViews.show("response", currentStep(activeCase.responseSteps()).view);
+      if (previousPage !== page && activeCase.steps?.page === page) window.PageViews.show(page, currentStep(activeCase.steps.list()).view);
       if (previousPage !== page && page === "legal") window.PageViews.show("legal", currentStep(legalSteps()).view);
       renderObjective();
       renderPhases();
@@ -4772,7 +4773,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
     window.PageViews.onChange(name => {
       if (name === "appsec") renderAppSec();
       if (name === "legal") renderLegal();
-      if (name === "response" && activeCase.renderPage) activeCase.renderPage(name);
+      if (activeCase.renderPage) activeCase.renderPage(name);
     });
 
     function renderInvestigation() {
@@ -5209,7 +5210,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
       state.legalClockStartedAt = null;
       state.legalComms = {};
       Object.assign(state, freshAssessment());
-      ["exposureFeedback", "rootCauseFeedback", "patchFeedback"].forEach(id => setHTML($(id), ""));
+      ["exposureFeedback", "rootCauseFeedback", "patchFeedback", "lockoutFeedback", "victimFeedback", "systemFeedback", "evictFeedback", "backupFeedback", "restoreFeedback"].forEach(id => setHTML($(id), ""));
       initializeScenarioRuntime();
       if (els.pauseSimulationBtn) els.pauseSimulationBtn.textContent = "Pause simulation";
       if (els.demoSpeedSelect) els.demoSpeedSelect.value = "1";
@@ -5946,6 +5947,10 @@ The value from the request ends up inside the SQL that runs.</div><p>Read the co
     $("confirmVictimsBtn").addEventListener("click", () => phishingCase.confirmVictims());
     $("purgeMailBtn").addEventListener("click", () => phishingCase.purgeMail());
     $("requestRestoreBtn").addEventListener("click", () => phishingCase.requestRestore());
+    // System Recovery, used by the ransomware scenario.
+    $("confirmSystemsBtn").addEventListener("click", () => ransomwareCase.disconnect());
+    $("memoryBtn").addEventListener("click", () => ransomwareCase.preserve());
+    $("requestReconnectBtn").addEventListener("click", () => ransomwareCase.requestReconnect());
     els.requestIsolationBtn.addEventListener("click", () => {
       if (requestPortalIsolation()) return;
       showPage("evidence");

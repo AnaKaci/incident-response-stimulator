@@ -17,6 +17,10 @@ const phishingCase = {
   impactRecords: ["E-106"],
   records: 64,
   people: "64 people in the supplier file",
+  recordsLabel: "People in the file",
+  healthLabel: "Account",
+  nothingDone: "Nothing has been changed on the account yet.",
+  watchText: ["Commander asked finance to watch payment changes", "Finance is watching payments"],
   sources: { EmailLogs: "Email", ProxyLogs: "Web", AuthLogs: "Sign-in", MailboxLogs: "Mailbox", HelpDesk: "Help desk" },
   pages: {
     "SOC Analyst": ["scenarios", "warroom", "inbox", "siem", "evidence", "hypotheses", "assets", "response", "approvals", "detection", "reportbuilder", "realcase"],
@@ -127,6 +131,8 @@ const phishingCase = {
       { view: "restore", label: "Restore", done: Boolean(state.appsecDeploymentRequested || state.patchDeployed), open: ready, locked: "Lock the attacker out and deal with the other people first." }
     ];
   },
+
+  steps: { page: "response", list: () => phishingCase.responseSteps() },
 
   renderPage(page) {
     if (page === "response") phishingCase.renderResponse();

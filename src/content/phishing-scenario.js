@@ -1,6 +1,7 @@
 // The phishing / account takeover incident: its systems, hypotheses and logs.
-// Loaded before src/engine/scenario-engine.js, which runs it like any other scenario.
-window.PhishingScenario = (function phishingScenario() {
+// Loaded before src/engine/scenario-engine.js, which finds it in window.ScenarioPacks.
+window.ScenarioPacks = window.ScenarioPacks || {};
+window.ScenarioPacks["phishing-account-takeover"] = (function phishingScenario() {
   const ATTACKER = "203.0.113.77";
   const ATTACKER_2 = "198.51.100.82";
   const OFFICE = "192.0.2.10";

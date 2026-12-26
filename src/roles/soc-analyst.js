@@ -8,7 +8,7 @@
             <div><dt>Risk</dt><dd id="risk">44%</dd><div class="bar bad"><span id="riskBar"></span></div></div>
             <div><dt>Evidence</dt><dd id="evidence">0%</dd><div class="bar warn"><span id="evidenceBar"></span></div></div>
             <div><dt>Service health</dt><dd id="serviceHealthMetric">100%</dd><div class="bar good"><span id="serviceHealthBar"></span></div></div>
-            <div><dt>Records accessed</dt><dd id="recordsExposed">Unknown</dd></div>
+            <div><dt id="recordsExposedLabel">Records accessed</dt><dd id="recordsExposed">Unknown</dd></div>
           </dl>
           <details class="more">
             <summary>More metrics</summary>
@@ -85,6 +85,55 @@
               <div class="actions"><button class="btn primary" id="requestRestoreBtn" type="button">Ask to restore the account</button></div>
             </div>
             <div class="step-foot" data-step-foot="response"></div>
+          </section>
+        </div>`,
+    // Ransomware exercise: disconnect, preserve, lock out, choose a backup, restore.
+    systemRecovery: `
+        <div class="page-section" data-page-section="recovery">
+          <section class="panel simulation-card">
+            <h2>System Recovery</h2>
+            <p class="small">Bring encrypted servers back. Disconnect what the attacker used, save the evidence, close every way in, choose a backup you can trust and restore in the right order.</p>
+            <div class="view-tabs is-steps" data-view-tabs="recovery" aria-label="System recovery steps">
+              <button data-view-tab="isolate">Disconnect</button>
+              <button data-view-tab="memory">Preserve</button>
+              <button data-view-tab="evict">Lock out</button>
+              <button data-view-tab="backup">Choose a backup</button>
+              <button data-view-tab="restore">Restore</button>
+            </div>
+            <div data-pane="recovery:isolate">
+              <h3 id="systemTitle">Which servers do you disconnect?</h3>
+              <p>Mark every server the attacker used, also if it still works. They stay switched on. Each server you disconnect for no reason stops someone's work.</p>
+              <div class="check-list" id="systemList" role="group" aria-labelledby="systemTitle"></div>
+              <div class="feedback" id="systemFeedback" aria-live="polite"></div>
+              <div class="actions"><button class="btn primary" id="confirmSystemsBtn" type="button">Disconnect the marked servers</button></div>
+            </div>
+            <div data-pane="recovery:memory">
+              <h3>Copy the memory and the disks</h3>
+              <p>Switching a server off wipes its memory. Traces of the attacker, and sometimes the encryption key, exist only there. Copy everything before you reset or rebuild anything.</p>
+              <p class="small" id="memoryNote"></p>
+              <div class="actions"><button class="btn primary" id="memoryBtn" type="button">Copy the memory and the disks</button></div>
+            </div>
+            <div data-pane="recovery:evict">
+              <h3>Close every way back in</h3>
+              <p>If the attacker still has an account when the servers return, they encrypt them again. Use what you found in the logs.</p>
+              <div class="option-list" id="evictActions"></div>
+              <div class="feedback" id="evictFeedback" aria-live="polite"></div>
+            </div>
+            <div data-pane="recovery:backup">
+              <h3>Which copy do you restore from?</h3>
+              <p>Compare the time of each copy with the time of the attacker's first sign-in. Then ask if they could have reached it.</p>
+              <div class="option-list" id="backupOptions"></div>
+              <div class="feedback" id="backupFeedback" aria-live="polite"></div>
+            </div>
+            <div data-pane="recovery:restore">
+              <h3>What comes back first?</h3>
+              <p>IT rebuilds one server at a time on a separate network. Sales can't take orders until app-02 runs. HR and Projects can work on paper for two days. Pick the next server.</p>
+              <div class="option-list" id="restoreOrder"></div>
+              <div class="feedback" id="restoreFeedback" aria-live="polite"></div>
+              <p class="small" id="reconnectNote"></p>
+              <div class="actions"><button class="btn primary" id="requestReconnectBtn" type="button">Ask to reconnect the servers</button></div>
+            </div>
+            <div class="step-foot" data-step-foot="recovery"></div>
           </section>
         </div>`,
     // The WAF alert flow is split over three pages: the alert decision itself,

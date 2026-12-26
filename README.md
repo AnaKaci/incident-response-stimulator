@@ -13,6 +13,7 @@ Incident Response Simulator is a static, browser-based cybersecurity training pl
 - Routine events mixed in with the attack: students decide what belongs in the case, and a wrong pick comes back with the reason.
 - Detection Lab: write a rule, test it on a practice log, then deploy it on traffic or emails it has never seen.
 - Account Response page for the phishing scenario: save the evidence, lock the attacker out, find the other victims and restore the account.
+- System Recovery page for the ransomware scenario: disconnect servers, save the evidence, lock the attacker out, choose a clean backup and restore in the right order.
 - Hints on the harder steps, at 5 points each.
 - Real SHA-256 evidence hashing using browser crypto.
 - Chain-of-custody history for collected evidence.
@@ -36,14 +37,15 @@ Incident Response Simulator is a static, browser-based cybersecurity training pl
 
 ## Scenarios
 
-Two scenarios can be played from start to finish:
+Three scenarios can be played from start to finish:
 
 - **SQL Injection Data Exposure**: an attack on a customer portal, for all four roles. Real case: MOVEit, 2023.
 - **Phishing / Account Takeover**: a stolen password in finance, for the SOC Analyst, Incident Commander and Legal. Students trace the attacker through email, web, sign-in and mailbox logs, then close every way back into the account. Real case: Twilio and Cloudflare, 2022.
 
+- **Ransomware / Backup Recovery**: three encrypted servers, for the SOC Analyst, Incident Commander and Legal. Students trace the attack back to the first sign-in, then use that time to pick a backup they can trust. Real case: the Irish health service, 2021.
+
 These are still outlines:
 
-- Ransomware / Active Directory Compromise
 - Business Email Compromise
 - Cloud Credential Leak
 - Insider Data Exfiltration
@@ -93,6 +95,7 @@ src/
     phishing-scenario.js       Systems, hypotheses and logs of the phishing exercise
     phishing-lesson.js         Correct answers, detection exercise and real case for phishing
     phishing-case.js           Steps, alerts and wording of the phishing exercise (activeCase in app.js)
+    ransomware-*.js            The same three files for the ransomware exercise
   engine/
     assessment.js              Checks answers, scores each role and builds the debrief
     scenario-engine.js         Loads scenarios, runs telemetry queries and attacker behaviour

@@ -1,16 +1,14 @@
 {
   "id": "ransomware-ad",
-  "title": "Ransomware / Active Directory Compromise",
-  "description": "Multiple endpoint detections suggest credential theft, lateral movement, and ransomware staging.",
-  "difficulty": "Advanced",
+  "title": "Ransomware / Backup Recovery",
+  "description": "Three servers were encrypted overnight and a ransom note asks for money. Find out how the attacker got in, throw them out and bring the company back from a backup you can trust.",
+  "difficulty": "Intermediate",
   "category": "Endpoint and Identity Compromise",
-  "complexity": "multi-stage investigation",
-  "environment": "Active Directory, workstations, backup server",
-  "availableRoles": ["SOC Analyst", "Incident Commander", "Legal/Compliance"],
-  "groundTruth": {
-    "successfulExploit": true,
-    "dataExfiltrated": true,
-    "persistenceEstablished": true,
-    "attackerIPs": ["203.0.113.77", "198.51.100.82"]
-  }
+  "complexity": "4 phase investigation",
+  "environment": "VPN, Windows servers, domain controller, backup server",
+  "availableRoles": [
+    "SOC Analyst",
+    "Incident Commander",
+    "Legal/Compliance"
+  ]
 }

@@ -45,6 +45,10 @@
     "data/scenarios/supply-chain-compromise.json"
   ];
 
+  // Scenarios with a file of their own in src/content: their definition, logs and event wording.
+  const PACKS = window.ScenarioPacks;
+  const eventWording = Object.assign({}, ...Object.values(PACKS).map(pack => pack.describe));
+
   const EMBEDDED_SCENARIOS = [
     {
       id: "sql-injection",
@@ -297,8 +301,8 @@
         }
       ]
     },
-    scenarioSeed("ransomware-ad", "Ransomware / Active Directory Compromise", "Endpoint and Identity Compromise", "Advanced", "Active Directory, workstations, backup server", ["SOC Analyst", "Incident Commander", "Legal/Compliance"]),
-    window.PhishingScenario.definition,
+    PACKS["ransomware-ad"].definition,
+    PACKS["phishing-account-takeover"].definition,
     scenarioSeed("business-email-compromise", "Business Email Compromise", "Fraud and Identity", "Intermediate", "Mailbox, finance workflow, executive communications", ["SOC Analyst", "Incident Commander", "Legal/Compliance"]),
     scenarioSeed("cloud-credential-leak", "Cloud Credential Leak", "Cloud Compromise", "Advanced", "Cloud IAM, object storage, CI/CD secrets", ["SOC Analyst", "Incident Commander", "AppSec Engineer"]),
     scenarioSeed("insider-exfiltration", "Insider Data Exfiltration", "Insider Threat", "Advanced", "Endpoint, DLP, database, HR/legal workflow", ["SOC Analyst", "Incident Commander", "Legal/Compliance"]),
@@ -487,7 +491,7 @@
     if (row.event_type === "authentication") return `Login for ${row.username}, ${row.result}`;
     if (row.event_type === "customer_complaint") return `${row.ticket_count} tickets: customers see another customer's profile data`;
     if (row.event_type === "log_gap") return row.summary;
-    if (window.PhishingScenario.describe[row.event_type]) return window.PhishingScenario.describe[row.event_type](row);
+    if (eventWording[row.event_type]) return eventWording[row.event_type](row);
     return [String(row.event_type || "event").replace(/_/g, " "), row.action, row.command_line || row.uri].filter(Boolean).join(", ");
   }
 
@@ -899,7 +903,7 @@
 
   function createTelemetry(scenario, difficulty, seed) {
     if (scenario.id === "sql-injection") return createSqlInjectionTelemetry(scenario, difficulty, seed);
-    if (scenario.id === "phishing-account-takeover") return window.PhishingScenario.createTelemetry(scenario, difficulty, seed, { seededRandom, pick, timestampAt });
+    if (PACKS[scenario.id]) return PACKS[scenario.id].createTelemetry(scenario, difficulty, seed, { seededRandom, pick, timestampAt });
     return createGenericTelemetry(scenario, difficulty, seed);
   }
 

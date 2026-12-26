@@ -20,7 +20,8 @@ function freshAssessment() {
     accountActions: {},
     victims: {},
     victimsConfirmed: false,
-    mailPurged: false
+    mailPurged: false,
+    recovery: { systems: {}, isolated: false, backup: "", order: [] }
   };
 }
 

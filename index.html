@@ -75,6 +75,7 @@
       <div class="nav-group" role="group" aria-labelledby="nav-group-respond">
         <span class="nav-group-label" id="nav-group-respond">Respond</span>
         <button class="nav-btn" type="button" data-page="response">Account Response</button>
+        <button class="nav-btn" type="button" data-page="recovery">System Recovery</button>
         <button class="nav-btn" type="button" data-page="appsec">AppSec</button>
         <button class="nav-btn" type="button" data-page="legal">Legal</button>
         <button class="nav-btn" type="button" data-page="approvals">Approvals</button>
@@ -386,6 +387,7 @@
         </div>
 
         <div data-role-partial="socAnalyst:accountResponse"></div>
+        <div data-role-partial="socAnalyst:systemRecovery"></div>
 
         <div data-role-partial="appsecEngineer:workspace"></div>
 
@@ -528,6 +530,7 @@
   <script type="module" src="src/services/auth.js?v=dev"></script>
   <!-- Scenario engine, role page templates and the story content -->
   <script src="src/content/phishing-scenario.js?v=dev"></script>
+  <script src="src/content/ransomware-scenario.js?v=dev"></script>
   <script src="src/engine/scenario-engine.js?v=dev"></script>
   <script src="src/roles/soc-analyst.js?v=dev"></script>
   <script src="src/roles/incident-commander.js?v=dev"></script>
@@ -538,6 +541,8 @@
   <script src="src/content/sql-injection-lesson.js?v=dev"></script>
   <script src="src/content/phishing-lesson.js?v=dev"></script>
   <script src="src/content/phishing-case.js?v=dev"></script>
+  <script src="src/content/ransomware-lesson.js?v=dev"></script>
+  <script src="src/content/ransomware-case.js?v=dev"></script>
   <script src="src/engine/assessment.js?v=dev"></script>
   <!-- Page views first (the app opens panes through them), then the simulator and the helpers around it -->
   <script src="src/ui/page-views.js?v=dev"></script>
