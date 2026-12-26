@@ -94,6 +94,7 @@ const lesson = {
   // [time, what the attacker or the systems did, technique, evidence ID, null if it is only in the SIEM, or "unlogged"]
   timeline: [
     ["09:10:07", "The attacker tried /admin/export and was refused.", "T1595", null],
+    ["09:10:12", "The attacker broke the id on purpose, twice, and got database errors back.", "T1190", null],
     ["09:10:28", "The injected request got a 200 response of 48 KB.", "T1190", "E-003"],
     ["09:10:35", "The WAF matched the payload. It was in monitor mode, so it let the request through.", "T1190", "E-004"],
     ["09:11:44", "The portal's database account read 247 rows from the users table.", "T1213.006", "E-005"],
@@ -101,6 +102,77 @@ const lesson = {
     ["09:19:22", "Customers reported seeing someone else's profile.", null, "E-008"],
     ["09:27:08", "An admin login from the attacker's address failed.", "T1110", "E-006"]
   ],
+  // Hints for the next step, from a nudge to nearly the method. Each one costs points.
+  hints: {
+    search: ["The alert names a source address. Look for everything else that address did.", "Run search src_ip=\"198.51.100.24\" and compare the response sizes."],
+    firstRecord: ["Look for a web request whose id is more than a number.", "On the Evidence Center, open the HTTP requests to /customers. One of them asks the database for passwords."],
+    keyRecords: ["You need three logs that tell one story: the request, the alert about it, and what the database did.", "The three records are less than two minutes apart. In the database log, compare the account name with the web portal's own account."],
+    techniques: ["Ask what each record shows the attacker doing: getting in, collecting data, or guessing a password. Some records show no technique.", "The request and the WAF alert describe the same action. Reading a table is Collection."],
+    verdicts: ["Give a firm verdict only where a record proves it. A missing log is a reason for doubt.", "Look at \"Evidence for and against\" under each one. For exfiltration, check which logs were never kept."],
+    alerts: ["For each alert, ask if it touches the customer portal or its database.", "Open each alert and read the related events. An approved change or a known VPN explains a lot."],
+    rule: ["Test the UNION SELECT request first, then read which attacks your rule missed. The attacker changes address and spelling.", "The id should be a plain number. Combine the page address with words that never belong in an id, and allow for %20 instead of a space."],
+    rootCause: ["Reading input is fine, and running a query is fine. Look for the line that mixes the two.", "Find the line where text from the request is joined to the SQL with a plus sign."],
+    fix: ["Three of the four options leave the SQL built from text. Which one stops doing that?", "Pick the option where the database gets the SQL and the value separately, so the value can never become SQL."],
+    dataTypes: ["Mark only what a record shows was read. A column that exists is not a column that was read.", "Read the Personal Data record in the Evidence Center. The injected request names two columns, and the support tickets show a third type."],
+    breach: ["Under GDPR, does personal data have to leave the company before it counts as a breach?", "Unauthorised access is enough, and the 72 hours run from the moment you are aware. Cite the request and the database read."],
+    containment: ["Compare what each option stops with what it costs customers.", "Blocking one address leaves the flaw open, and full isolation takes the portal offline. Look for the option between them."],
+    messages: ["Say only what the evidence supports today.", "Avoid the replies that promise safety or announce more than you know."]
+  },
+  queryHelp: {
+    steps: [
+      ["Pick a log source", "WAFLogs"],
+      ["Keep only some events", "WAFLogs | where severity == \"MEDIUM\""],
+      ["Combine conditions with and, or", "HTTPLogs | where status_code == 404 and uri contains \"billing\""],
+      ["Put the biggest or newest first", "HTTPLogs | sort bytes_received desc | take 10"],
+      ["Count events by one field", "AuthLogs | summarize count by result"],
+      ["Look for text in every log", "search \"powershell\""]
+    ],
+    fields: [
+      ["HTTPLogs", "timestamp, src_ip, uri, status_code, bytes_received, user_agent, session_id"],
+      ["WAFLogs", "timestamp, src_ip, uri, rule, confidence, action"],
+      ["DatabaseLogs", "timestamp, username, table, records_read, action"],
+      ["AuthLogs", "timestamp, src_ip, username, result, country"]
+    ],
+    compare: "==, !=, contains, not contains, >, <, >=, <="
+  },
+  // The detection exercise. Each request: [address, URI, status, bytes, user agent, is it an attack, note].
+  // Students see results on the practice log; the rule is scored on the unseen log.
+  detection: {
+    model: 'HTTPLogs | where uri contains "id=" and uri contains "select" or uri contains "id=" and uri contains " or " or uri contains "%20or%20" or uri contains "/**/" or uri contains "order by" or uri contains "sleep(" or uri contains "id=" and uri contains "\'"',
+    modelWhy: "It looks for words and symbols that have no place in an id, whoever sends them. It still depends on a list, so new spellings can slip through. That is why the code fix matters more than the rule.",
+    practice: [
+      ["203.0.113.8", "/customers?id=13", 200, 11402, "Mozilla/5.0", false, "A normal lookup"],
+      ["198.51.100.24", "/customers?id=12'", 500, 512, "sqlmap/1.7", true, "A single quote, to see if the database returns an error"],
+      ["192.0.2.18", "/search?q=credit union select account", 200, 9100, "Mozilla/5.0", false, "A customer searching for a bank account"],
+      ["198.51.100.24", "/customers?id=12 ORDER BY 3--", 500, 512, "sqlmap/1.7", true, "Counting the columns"],
+      ["198.51.100.70", "/orders?ref=88&status=open", 200, 6200, "Mozilla/5.0", false, "A normal order search"],
+      ["198.51.100.24", "/customers?id=12 UNION SELECT email,password_hash FROM users--", 200, 48212, "sqlmap/1.7", true, "The request from this incident"],
+      ["198.51.100.88", "/reports/annual-2025.pdf", 200, 48900, "Mozilla/5.0", false, "A large public file"],
+      ["203.0.113.18", "/customers?id=7 or 1=1", 200, 39400, "Mozilla/5.0", true, "A condition that is always true, from another address"],
+      ["203.0.113.44", "/customers?name=O'Brien", 200, 10900, "Mozilla/5.0", false, "A customer whose name has an apostrophe"],
+      ["203.0.113.18", "/customers?id=7%20OR%201%3D1", 200, 39400, "Mozilla/5.0", true, "The same trick with the spaces written as %20"],
+      ["192.0.2.18", "/search?q=black or white shoes", 200, 9400, "Mozilla/5.0", false, "A search with the word or"],
+      ["192.0.2.44", "/customers?id=12/**/UNION/**/SELECT/**/email/**/FROM/**/users", 200, 31800, "curl/8.1", true, "SQL comments in place of spaces"],
+      ["203.0.113.8", "/support?topic=union membership", 200, 7200, "Mozilla/5.0", false, "A help page about union membership"],
+      ["198.51.100.70", "/customers?id=441", 200, 11380, "python-requests/2.31", false, "A partner's script doing normal lookups"]
+    ],
+    unseen: [
+      ["203.0.113.61", "/customers?id=88", 200, 11390, "Mozilla/5.0", false, "A normal lookup"],
+      ["203.0.113.77", "/customers?id=3 UnIoN aLl SeLeCt card,name FROM orders--", 200, 27400, "Mozilla/5.0", true, "Mixed upper and lower case"],
+      ["192.0.2.90", "/search?q=student union select committee", 200, 9000, "Mozilla/5.0", false, "A search for a student union"],
+      ["203.0.113.77", "/orders?id=5%20UNION%20SELECT%20email%20FROM%20users", 200, 26100, "Mozilla/5.0", true, "Another page, with %20 for spaces"],
+      ["198.51.100.31", "/reports/price-list.pdf", 200, 61200, "Mozilla/5.0", false, "A large public file"],
+      ["192.0.2.131", "/customers?id=9 or 2=2", 200, 39100, "Mozilla/5.0", true, "Always true, with other numbers"],
+      ["198.51.100.31", "/customers?name=D'Angelo", 200, 10800, "Mozilla/5.0", false, "A name with an apostrophe"],
+      ["192.0.2.131", "/customers?id=9%20or%202%3D2", 200, 39100, "curl/8.1", true, "The same, with %20 for spaces"],
+      ["203.0.113.61", "/orders?ref=91&sort=name", 200, 6400, "Mozilla/5.0", false, "A sorted order list"],
+      ["192.0.2.131", "/customers?id=9 AND SLEEP(5)", 200, 640, "curl/8.1", true, "Making the database wait, to learn from the delay"],
+      ["192.0.2.90", "/search?q=tea or coffee", 200, 9200, "Mozilla/5.0", false, "A search with the word or"],
+      ["203.0.113.77", "/customers?id=3/**/or/**/3=3", 200, 38800, "Mozilla/5.0", true, "SQL comments in place of spaces"],
+      ["198.51.100.31", "/customers?id=1207", 200, 11410, "python-requests/2.31", false, "A partner's script"],
+      ["203.0.113.77", "/orders?id=5'", 500, 512, "Mozilla/5.0", true, "A single quote on another page"]
+    ]
+  },
   realCase: {
     intro: "In May 2023 the CL0P group used a SQL injection flaw in MOVEit Transfer, a product companies use to send each other files. The flaw was unknown to the vendor at the time. It is tracked as CVE-2023-34362.",
     timeline: [

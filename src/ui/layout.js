@@ -79,6 +79,10 @@
       <p>Some steps belong to another role. The guide says so, and <b>Switch role</b> lets you play that part.</p>
     </section>
     <section class="help-section">
+      <h3>When you're stuck</h3>
+      <p>Some steps offer a hint. Each hint takes 5 points off your role's score, and a second one tells you more than the first.</p>
+    </section>
+    <section class="help-section">
       <h3>Finding your way</h3>
       <p>The menu button at the top left opens the list of pages your role can use. The page for your next step is tagged <b>Next</b>. Pages unlock once a scenario is running. Busy pages are split into tabs, so you only see one part at a time. <b>About this page</b> explains what a page is for.</p>
     </section>

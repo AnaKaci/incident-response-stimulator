@@ -381,13 +381,11 @@ body.is-logged-in .dashboard .panel :is(.pane-lead, .page-status, .table-note, .
 .pick.is-static { cursor: default; }
 .pick:not(.is-static):hover { background: rgba(255, 255, 255, .04); }
 .pick[aria-pressed="true"] { border-color: rgba(16, 185, 129, .5); background: rgba(16, 185, 129, .07); }
-.pick.is-highlight:not([aria-pressed="true"]) { border-color: rgba(234, 179, 8, .5); }
 .pick-time { flex: none; min-width: 42px; color: var(--quiet); font-size: 14px; line-height: 1.55; font-variant-numeric: tabular-nums; }
 .pick-main { display: grid; flex: 1; gap: 2px; min-width: 0; }
 .pick-main b { font-weight: 600; }
 .pick-main > span, .pick-main code { color: var(--quiet); font-size: 14px; }
 .pick-main code { font-size: 13px; }
-.pick.is-suspicious .pick-main code { color: var(--amber); }
 
 .detail-pane {
   position: sticky;
@@ -558,7 +556,6 @@ body.is-logged-in .dashboard .data-table :is(th, td):last-child { padding-right:
 #siemTable td:last-child { text-align: right; white-space: nowrap; }
 #siemTable td:nth-child(3) { min-width: 240px; }
 #siemTable td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.data-table tr.is-evidence td:first-child { color: var(--mint); }
 .health-cell span { font-variant-numeric: tabular-nums; }
 
 /* ===== Hypotheses, approvals, case file: ruled rows ===== */
@@ -910,3 +907,20 @@ body.is-logged-in .dashboard .field textarea { padding: 10px 12px; border: 1px s
 .lesson h3 { margin: 12px 0 0; }
 .source-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 15px; }
 .source-list a { color: var(--mint); text-underline-offset: 3px; }
+
+/* ===== Hints, query help and the Detection Lab ===== */
+.hint-line { color: var(--text); font-size: 14px; line-height: 1.5; }
+.step-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 14px; white-space: nowrap; }
+.in-case.is-out { color: var(--quiet); }
+.finding-list.is-problem li::before { background: var(--amber); }
+.query-try { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.query-try code, .line-text code, #practiceLog code { overflow-wrap: anywhere; }
+.detail-pane code { overflow-wrap: anywhere; }
+body.is-logged-in .dashboard #ruleQuery { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 14px; }
+p + h3:has(+ .line-list), .rule-text ~ h3 { margin-top: 24px; }
+.rule-text { margin: 0; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 8px; font: 400 14px/1.55 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+[data-page-section="detection"] .panel > * { min-width: 0; max-width: 100%; }
+[data-page-section="detection"] .actions { flex-wrap: wrap; }
+#practiceLog { min-width: 760px; }
+#ruleResult:not(:empty), #siemSummary:not(:empty) { margin-top: 12px; }

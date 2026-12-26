@@ -9,7 +9,10 @@ Incident Response Simulator is a static, browser-based cybersecurity training pl
 - Scenario selection screen with difficulty modes.
 - Reusable scenario engine backed by JSON scenario definitions in `data/scenarios/`.
 - Hidden ground truth separated from player knowledge.
-- Mini SIEM with searchable synthetic telemetry and pivoting.
+- Mini SIEM with searchable synthetic telemetry, pivoting, a short query guide, and errors that say what to change.
+- Routine events mixed in with the attack: students decide what belongs in the case, and a wrong pick comes back with the reason.
+- Detection Lab: write a rule, test it on a practice log, then deploy it on traffic it has never seen.
+- Hints on the harder steps, at 5 points each.
 - Real SHA-256 evidence hashing using browser crypto.
 - Chain-of-custody history for collected evidence.
 - Incident hypothesis tracking with evidence-based confidence.

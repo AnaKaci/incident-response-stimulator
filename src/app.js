@@ -56,8 +56,6 @@
       serviceHealth: 100,
       detectedTime: null,
       containmentTime: null,
-      evidenceFilter: "all",
-      highlightEvidenceId: null,
       elapsedSeconds: 0,
       recordsExposed: null,
       incidentClock: {
@@ -411,11 +409,11 @@
     }
 
     const savedSearches = [
-      ["Attacker IP", 'search src_ip="198.51.100.24"'],
-      ["WAF alerts from it", 'WAFLogs | where SourceIP == "198.51.100.24" | sort timestamp asc'],
-      ["Large reads of users", 'DatabaseLogs | where table == "users" | where records_read > 100'],
-      ["Admin sign-ins", 'AuthLogs | where username == "admin"'],
-      ["One session's requests", 'HTTPLogs | where session_id == "sess-a91f" | project timestamp,src_ip,uri,status_code,bytes_received']
+      ["The alert's source address", 'search src_ip="198.51.100.24"'],
+      ["All WAF alerts", "WAFLogs | sort timestamp asc"],
+      ["Largest database reads", "DatabaseLogs | sort records_read desc | take 10"],
+      ["Sign-ins as admin", 'AuthLogs | where username == "admin"'],
+      ["Requests by status", "HTTPLogs | summarize count by status_code"]
     ];
     const defaultSiemFields = ["timestamp", "source", "hostname", "src_ip", "username", "event_type", "action", "severity", "summary"];
     let siemOnlyNotable = null;
@@ -569,8 +567,8 @@
     const roleAccess = {
       "SOC Analyst": {
         home: "warroom",
-        pages: ["scenarios", "warroom", "wafalert", "attackmap", "terminal", "inbox", "siem", "hypotheses", "assets", "evidence", "ai", "approvals", "reportbuilder", "realcase"],
-        modules: ["Scenarios", "Dashboard", "WAF Alert", "Attack Map", "SOC Terminal", "SOC Inbox", "Mini SIEM", "Hypotheses", "Assets", "Evidence Center", "AI Copilot", "Approvals", "Report Builder", "Real Case"],
+        pages: ["scenarios", "warroom", "wafalert", "attackmap", "terminal", "inbox", "siem", "detection", "hypotheses", "assets", "evidence", "ai", "approvals", "reportbuilder", "realcase"],
+        modules: ["Scenarios", "Dashboard", "WAF Alert", "Attack Map", "SOC Terminal", "SOC Inbox", "Mini SIEM", "Detection Lab", "Hypotheses", "Assets", "Evidence Center", "AI Copilot", "Approvals", "Report Builder", "Real Case"],
         console: ["access granted: SIEM, WAF, HTTP logs", "primary mission: validate alert and preserve evidence", "restricted: legal notification authority"]
       },
       "Incident Commander": {
@@ -941,14 +939,23 @@
       }
       const result = state.siemResults;
       const rows = result.rows || [];
-      const notable = rows.filter(row => row.evidenceId || ["MEDIUM", "HIGH", "CRITICAL"].includes(String(row.severity || "").toUpperCase()));
+      const notable = rows.filter(row => ["MEDIUM", "HIGH", "CRITICAL"].includes(String(row.severity || "").toUpperCase()));
       // Lower difficulties open on the events worth reading; the harder ones start with everything.
       const canFilter = !result.aggregate && notable.length > 0 && notable.length < rows.length;
       const onlyNotable = canFilter && (siemOnlyNotable ?? ["Beginner", "Intermediate"].includes(state.difficulty));
       const shown = onlyNotable ? notable : rows;
       const total = Number(result.total || 0);
+      if (setHTML($("queryHelp"), queryHelpHTML())) {
+        $("queryHelp").querySelectorAll("[data-query-try]").forEach(button => button.addEventListener("click", () => runSiemQuery(button.dataset.queryTry)));
+      }
+      if (result.errors?.length) {
+        els.siemSummary.innerHTML = `<h3>The SIEM can't read that query</h3><ul class="finding-list is-problem">${result.errors.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
+        els.siemTable.innerHTML = "";
+        return;
+      }
       if (els.siemSummary) {
-        const discoveries = result.discoveries || [];
+        // Beginners are told what a result means; from Intermediate up, students work it out.
+        const discoveries = state.difficulty === "Beginner" ? result.discoveries || [] : [];
         els.siemSummary.innerHTML = `<div class="result-head">
             <h3>${total.toLocaleString()} matching ${total === 1 ? "event" : "events"}</h3>
             ${canFilter ? `<div class="segmented" role="group" aria-label="Events to show">
@@ -956,8 +963,8 @@
               <button type="button" data-siem-filter="all" aria-pressed="${!onlyNotable}">All (${rows.length.toLocaleString()})</button>
             </div>` : ""}
           </div>
-          ${discoveries.length ? `<ul class="finding-list">${discoveries.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : `<p>No new findings. Broaden the query or pivot on source, user, host, or session.</p>`}
-          ${result.hint ? `<p class="hint-line"><b>Hint</b> ${escapeHtml(result.hint)}</p>` : ""}`;
+          ${discoveries.length ? `<ul class="finding-list">${discoveries.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : total ? "" : `<p>Nothing matched. Check the spelling of the value, or use contains in place of ==.</p>`}
+          ${result.hint ? `<p class="hint-line"><b>Tip</b> ${escapeHtml(result.hint)}</p>` : ""}`;
         els.siemSummary.querySelectorAll("[data-siem-filter]").forEach(button => button.addEventListener("click", () => {
           siemOnlyNotable = button.dataset.siemFilter === "notable";
           renderSiem();
@@ -973,7 +980,7 @@
         : [
             ["Time", row => formatSiemCell(row, "timestamp")],
             ["Severity", row => `<span class="sev is-${escapeHtml(String(row.severity || "low").toLowerCase())}">${escapeHtml(String(row.severity || "LOW").toLowerCase())}</span>`],
-            ["What happened", row => escapeHtml(row.summary || `${String(row.event_type || "event").replace(/_/g, " ")}, ${row.action || "logged"}`)],
+            ["What happened", row => escapeHtml(window.IRSimulation.describeEvent(row))],
             ["Log", row => escapeHtml(String(row.source || "").replace(/Logs$/, ""))],
             ["Source IP", row => formatSiemCell(row, "src_ip")],
             ["User", row => formatSiemCell(row, "username")]
@@ -981,14 +988,14 @@
       els.siemTable.innerHTML = `<thead><tr>${columns.map(([name]) => `<th scope="col">${escapeHtml(name)}</th>`).join("")}<th scope="col"><span class="sr-only">Action</span></th></tr></thead>
         <tbody>${shown.map(row => {
           const collected = row.evidenceId && state.collectedEvidence[row.evidenceId];
-          return `<tr${row.evidenceId ? ` class="is-evidence"` : ""}>
+          return `<tr>
           ${columns.map(([, cell]) => `<td>${cell(row)}</td>`).join("")}
-          <td>${collected ? `<span class="in-case">In case file</span>` : row.evidenceId ? `<button class="btn" type="button" data-siem-evidence="${escapeHtml(row.evidenceId)}">Collect ${escapeHtml(row.evidenceId)}</button>` : `<button class="text-btn" type="button" data-siem-event="${escapeHtml(row.event_id)}">Inspect</button>`}</td>
+          <td><div class="row-actions"><button class="text-btn" type="button" data-siem-event="${escapeHtml(row.event_id)}">Inspect</button>${collected ? `<span class="in-case">In case file</span>` : state.ruledOut[row.event_id] ? `<span class="in-case is-out">Ruled out</span>` : `<button class="text-btn" type="button" data-siem-evidence="${escapeHtml(row.event_id)}" aria-label="Add ${escapeHtml(row.event_id)} to the case">Add to case</button>`}</div></td>
         </tr>`;
         }).join("")}</tbody>`;
       els.siemTable.querySelectorAll("[data-pivot-field]").forEach(button => button.addEventListener("click", () => pivotSiem(button.dataset.pivotField, button.dataset.pivotValue)));
       els.siemTable.querySelectorAll("[data-siem-evidence]").forEach(button => button.addEventListener("click", async () => {
-        await collectEvidence(button.dataset.siemEvidence);
+        await addToCase(button.dataset.siemEvidence);
         renderSiem();
       }));
       els.siemTable.querySelectorAll("[data-siem-event]").forEach(button => button.addEventListener("click", () => inspectSiemEvent(button.dataset.siemEvent)));
@@ -1004,20 +1011,37 @@
       return `<button class="pivot-link" type="button" data-pivot-field="${escapeHtml(field)}" data-pivot-value="${escapeHtml(value)}">${escapeHtml(value)}</button>`;
     }
 
+    function queryHelpHTML() {
+      const help = lesson.queryHelp;
+      return `<p>Start with a log source, then add steps after a |. Each step works on what the one before it kept.</p>
+        <dl class="kv is-prose">${help.steps.map(([label, query]) => `<div><dt>${label}</dt><dd class="query-try"><code>${escapeHtml(query)}</code><button class="text-btn" type="button" data-query-try="${escapeHtml(query)}" aria-label="Run the example: ${escapeHtml(label.toLowerCase())}">Run</button></dd></div>`).join("")}</dl>
+        <h4>Fields you can use</h4>
+        <dl class="kv is-prose">${help.fields.map(([source, fields]) => `<div><dt>${source}</dt><dd>${fields}</dd></div>`).join("")}<div><dt>Comparisons</dt><dd>${escapeHtml(help.compare)}</dd></div></dl>`;
+    }
+
+    // Evidence quality rises the first time a finding turns up, not every time the query is repeated.
+    function countDiscoveries(result, each, max) {
+      const fresh = result.discoveries.filter(item => !state.discoveriesSeen[item]);
+      fresh.forEach(item => { state.discoveriesSeen[item] = true; });
+      state.evidence = clamp(state.evidence + Math.min(max, fresh.length * each), 0, 100);
+      return fresh;
+    }
+
     function runSiemQuery(raw) {
       if (!scenarioRuntime) return;
       const query = String(raw || "").trim();
-      if (!query) return;
       state.siemQuery = query;
       state.siemResults = scenarioRuntime.queryTelemetry(query);
-      const output = scenarioRuntime.formatTerminalResult(state.siemResults);
-      state.terminalLines.push(`SIEM query completed: ${state.siemResults.total} matches`);
-      state.terminalLines.push(output.split("\n").slice(0, 6).join("\n"));
-      state.evidence = clamp(state.evidence + Math.min(6, state.siemResults.discoveries.length * 2), 0, 100);
-      if (state.siemResults.discoveries.length) {
+      const output = scenarioRuntime.formatTerminalResult({ ...state.siemResults, discoveries: [] });
+      if (!state.siemResults.errors?.length) {
+        state.terminalLines.push(`SIEM query completed: ${state.siemResults.total} matches`);
+        state.terminalLines.push(output.split("\n").slice(0, 6).join("\n"));
+      }
+      const fresh = countDiscoveries(state.siemResults, 2, 6);
+      if (fresh.length) {
         state.attackerHold = Math.max(state.attackerHold, 20);
-        logAction(`SIEM discovery: ${state.siemResults.discoveries[0]}`);
-        toast("SIEM discovery", state.siemResults.discoveries[0]);
+        logAction("SIEM search returned events linked to the alert");
+        if (state.difficulty === "Beginner") toast("SIEM finding", fresh[0]);
       }
       syncRuntimeState();
       renderTerminal();
@@ -1025,6 +1049,45 @@
       renderMetrics();
       renderHypotheses();
       renderReportBuilder();
+    }
+
+    // ----- Detection Lab: the student writes a rule, tests it on a practice log, then deploys it on new traffic -----
+    function ruleResultHTML(result, unseen) {
+      if (result.errors.length) return problemList("The rule can't run yet.", result.errors);
+      const list = (title, rows) => rows.length ? `<h4>${title}</h4><ul class="line-list">${rows.map(row => `<li><div class="line-text"><b><code>${escapeHtml(row.uri)}</code></b><span>${escapeHtml(row.why)}</span></div></li>`).join("")}</ul>` : "";
+      return `<h3>${unseen ? "On new traffic" : "On the practice log"}</h3>
+        <dl class="signal-row"><div><dt>Attacks caught</dt><dd>${result.caught.length} of ${result.attacks}</dd></div><div><dt>False alarms</dt><dd>${result.falseAlarms.length} of ${result.normal} normal requests</dd></div>${unseen ? `<div><dt>Best score so far</dt><dd>${state.rule.best.score} out of 100</dd></div>` : ""}</dl>
+        ${list("Attacks it missed", result.missed)}${list("Normal requests it flagged", result.falseAlarms)}
+        ${!result.missed.length && !result.falseAlarms.length ? `<p>${unseen ? "It caught every attack and flagged nothing else." : "No misses and no false alarms here. New traffic is the real test."}</p>` : ""}`;
+    }
+
+    function renderDetection() {
+      const field = $("ruleQuery");
+      if (!field) return;
+      if (field.value !== state.rule.draft) field.value = state.rule.draft;
+      const { last, draft, deploys } = state.rule;
+      $("deployRuleBtn").disabled = !last || last.query !== draft.trim();
+      setText($("deployRuleBtn"), deploys ? "Deploy again (15 points)" : "Deploy the rule");
+      setHTML($("ruleResult"), last ? ruleResultHTML(runRule(last.query, last.set), last.set === "unseen") : "");
+      setHTML($("practiceLog"), `<thead><tr><th scope="col">Source IP</th><th scope="col">Request</th><th scope="col">Status</th><th scope="col">Bytes</th><th scope="col">User agent</th></tr></thead><tbody>${detectionRows("practice").map(row => `<tr><td>${row.src_ip}</td><td><code>${escapeHtml(row.uri)}</code></td><td>${row.status_code}</td><td>${row.bytes_received.toLocaleString("en-US")}</td><td>${escapeHtml(row.user_agent)}</td></tr>`).join("")}</tbody>`);
+    }
+
+    function testRuleDraft() {
+      const query = state.rule.draft.trim();
+      const result = runRule(query, "practice");
+      state.rule.last = result.errors.length ? null : { query, set: "practice" };
+      renderDetection();
+      if (result.errors.length) setHTML($("ruleResult"), ruleResultHTML(result, false));
+    }
+
+    function deployRuleDraft() {
+      const query = state.rule.draft.trim();
+      const result = deployRule(query);
+      if (result.errors.length) return;
+      state.rule.last = { query, set: "unseen" };
+      logAction(`Detection rule deployed: ${result.caught.length} of ${result.attacks} attacks caught, ${result.falseAlarms.length} false alarms`);
+      renderDetection();
+      renderObjective();
     }
 
     function pivotSiem(field, value) {
@@ -1037,9 +1100,9 @@
       const row = state.siemResults?.rows?.find(item => item.event_id === eventId);
       if (!row) return;
       const pivots = [["src_ip", "Source IP"], ["username", "User"], ["hostname", "Host"], ["session_id", "Session"]].filter(([field]) => row[field] && row[field] !== "n/a");
-      openDrawer("SIEM Event", `<p>${escapeHtml(row.summary || `${String(row.event_type || "event").replace(/_/g, " ")}, ${row.action || "logged"}`)}</p>
+      openDrawer("SIEM Event", `<p>${escapeHtml(window.IRSimulation.describeEvent(row))}</p>
         <dl class="kv">${kvRows([["Event", escapeHtml(row.event_id)], ["Log source", escapeHtml(row.source)], ...pivots.map(([field, label]) => [label, `<button class="pivot-link" type="button" data-drawer-pivot="${field}">${escapeHtml(row[field])}</button>`])])}</dl>
-        <details class="more"><summary>Raw event</summary><pre class="code-window">${escapeHtml(JSON.stringify(row, null, 2))}</pre></details>`);
+        <details class="more"><summary>Raw event</summary><pre class="code-window">${escapeHtml(JSON.stringify(window.IRSimulation.publicRow(row), null, 2))}</pre></details>`);
       els.eventDrawer.querySelectorAll("[data-drawer-pivot]").forEach(button => button.addEventListener("click", () => {
         closeDrawer();
         pivotSiem(button.dataset.drawerPivot, row[button.dataset.drawerPivot]);
@@ -1756,8 +1819,8 @@
             title: "Contain the attack",
             text: "Choose a containment decision and keep stakeholders informed.",
             steps: [
-              { label: "Choose a containment decision that lets AppSec start the fix", done: appsecReady(), blocked: !state.commanderAccepted, page: "warroom", target: "#commanderDecisionActions" },
-              { label: "Answer at least two stakeholder messages", done: Object.keys(state.commandComms).length >= 2, page: "comms", target: "#commsGrid" }
+              { hint: "containment", label: "Choose a containment decision that lets AppSec start the fix", done: appsecReady(), blocked: !state.commanderAccepted, page: "warroom", target: "#commanderDecisionActions" },
+              { hint: "messages", label: "Answer at least two stakeholder messages", done: Object.keys(state.commandComms).length >= 2, page: "comms", target: "#commsGrid" }
             ]
           },
           {
@@ -1767,6 +1830,7 @@
               { label: "The AppSec Engineer tests the fix and requests deployment", done: Boolean(state.appsecDeploymentRequested || state.patchDeployed), owner: "AppSec Engineer" },
               { label: "Approve the patch deployment", done: Boolean(state.patchDeployed), blocked: !state.appsecDeploymentRequested, page: "approvals", target: "#approvalQueue" },
               { label: "Authorize recovery", done: Boolean(state.recoveryAuthorized), blocked: !state.patchDeployed || state.monitoringStableSince === null, wait: state.patchDeployed ? "Opens after production monitoring stays stable for a few seconds." : "", page: "warroom", target: "#commanderDecisionActions" },
+              { label: "The SOC Analyst writes a detection rule for the attack", done: Boolean(state.rule.best), owner: "SOC Analyst" },
               { label: "Legal records its decision and reviews two communications", done: Boolean(state.legalDecisionRecorded) && Object.keys(state.legalComms).length >= 2, owner: "Legal/Compliance" },
               { label: "Bring report readiness to 80% or more", done: state.reportReadiness >= 80, blocked: !state.recoveryAuthorized || !state.legalDecisionRecorded, wait: "Unlocks after recovery is authorized and Legal records its decision.", page: "reportbuilder", target: "#reportChecklist" }
             ]
@@ -1790,9 +1854,9 @@
             title: "Confirm the root cause and build a fix",
             text: "Confirm the SQL is built from user input, then apply a fix that removes the cause.",
             steps: [
-              { label: "Pick the line of code that causes the flaw", done: p[1][0] || Boolean(state.rootCauseLine), page: "appsec", target: "#rootCauseOptions" },
+              { hint: "rootCause", label: "Pick the line of code that causes the flaw", done: p[1][0] || Boolean(state.rootCauseLine), page: "appsec", target: "#rootCauseOptions" },
               { label: "Confirm the root cause", done: p[1][0], page: "appsec", target: "#confirmRootCauseBtn" },
-              { label: "Choose the fix that removes the cause", done: p[1][1], page: "appsec", target: "#patchBuilder" },
+              { hint: "fix", label: "Choose the fix that removes the cause", done: p[1][1], page: "appsec", target: "#patchBuilder" },
               { label: "Apply PATCH-204", done: p[1][2], page: "appsec", target: "#applyPatchBtn" }
             ]
           },
@@ -1822,7 +1886,7 @@
             steps: [
               { label: "The SOC Analyst confirms the facts and hands off to Legal", done: legalReady() || Boolean(state.legalHandoffAccepted), owner: "SOC Analyst" },
               { label: "Accept the legal handoff", done: Boolean(state.legalHandoffAccepted), blocked: !legalReady() && !state.legalHandoffAccepted, page: "legal", target: "#acceptLegalHandoffBtn" },
-              { label: "Mark the data types the evidence supports", done: classes >= 2, blocked: !state.legalHandoffAccepted, page: "legal", target: "#dataClassificationGrid" },
+              { hint: "dataTypes", label: "Mark the data types the evidence supports", done: classes >= 2, blocked: !state.legalHandoffAccepted, page: "legal", target: "#dataClassificationGrid" },
               { label: "Save the exposure assessment", done: Boolean(state.legalExposureSaved), blocked: !state.legalHandoffAccepted, page: "legal", target: "#saveExposureBtn" }
             ]
           },
@@ -1830,7 +1894,7 @@
             title: "Decide who must be notified",
             text: "Decide the breach status and notification duties, and record why.",
             steps: [
-              { label: "Answer both questions and cite the records", done: Boolean(state.legalDecisionRecorded) || (Object.keys(lesson.breachQuestions).every(id => state.legalAnswers[id]) && Object.values(state.legalCites).some(Boolean)), page: "legal", target: "#legalQuestions" },
+              { hint: "breach", label: "Answer both questions and cite the records", done: Boolean(state.legalDecisionRecorded) || (Object.keys(lesson.breachQuestions).every(id => state.legalAnswers[id]) && Object.values(state.legalCites).some(Boolean)), page: "legal", target: "#legalQuestions" },
               { label: "Write your reasoning in the rationale box", done: Boolean(state.legalRationale) || state.legalDraft.trim().length >= 20, page: "legal", target: "#legalRationale" },
               { label: "Record the notification decision", done: Boolean(state.legalDecisionRecorded), page: "legal", target: "#recordLegalDecisionBtn" }
             ]
@@ -1839,7 +1903,7 @@
             title: "Approve communications and close the record",
             text: "Approve only wording the evidence supports, and keep the reasoning for audit.",
             steps: [
-              { label: "Review at least two communications", done: Object.keys(state.legalComms).length >= 2, page: "comms", target: "#commsGrid" },
+              { hint: "messages", label: "Review at least two communications", done: Object.keys(state.legalComms).length >= 2, page: "comms", target: "#commsGrid" },
               { label: "Bring the compliance report to 85% or more", done: state.reportReadiness >= 85, page: "reportbuilder", target: "#reportChecklist" }
             ]
           }
@@ -1855,15 +1919,15 @@
           text: "Decide whether the WAF alert is real exploitation or a false positive.",
           steps: [
             { label: "Open the WAF alert", done: p[0][0], page: "wafalert", target: questionnaire ? "#questionsDone" : "#choices" },
-            { label: "Search the logs for traffic from the same IP", done: p[0][1], page: "terminal", target: "#socCommandRun", prepare: prefill("search ip 198.51.100.24") },
-            { label: "Add one piece of evidence to the case", done: p[0][2], page: "evidence", target: "#evidenceLogRows" }
+            { hint: "search", label: "Search the logs for traffic from the same IP", done: p[0][1], page: "terminal", target: "#socCommandRun", prepare: prefill("search ip 198.51.100.24") },
+            { hint: "firstRecord", label: "Add one piece of evidence to the case", done: p[0][2], page: "evidence", target: "#evidenceLogRows" }
           ]
         },
         {
           title: "Work out what was affected",
           text: "Line up HTTP, WAF and database evidence to see which data the attacker reached.",
           steps: [
-            { label: "Collect the HTTP, WAF and database records", done: p[1][0], page: "evidence", target: "#evidenceLogRows" },
+            { hint: "keyRecords", label: "Collect the HTTP, WAF and database records", done: p[1][0], page: "evidence", target: "#evidenceLogRows" },
             { label: "Open the SQL injection alert and escalate it to the Incident Commander", done: p[1][1], blocked: !p[1][0], page: "inbox", target: "#socInbox" }
           ]
         },
@@ -1873,16 +1937,17 @@
           steps: [
             { label: "Snapshot the database to preserve evidence", done: p[2][0], page: "terminal", target: "#socCommandRun", prepare: prefill("snapshot db") },
             { label: "Block the active SQL injection payload", done: p[2][1], page: "terminal", target: "#socCommandRun", prepare: prefill("block sqli") },
-            { label: "Match each collected record to an ATT&CK technique", done: collectedIds().length > 0 && collectedIds().every(id => state.attackTags[id]), page: "evidence", target: "[data-tag-evidence]" },
-            { label: "Give your verdict on the five hypotheses", done: Object.keys(lesson.hypotheses).every(id => state.hypothesisOverrides[id]), page: "hypotheses", target: "#hypothesisGrid" },
-            { label: "Decide on the other three alerts in the inbox", done: falseAlarmsDecided() === 3, page: "inbox", target: "#socInbox" },
+            { hint: "techniques", label: "Match each collected record to an ATT&CK technique", done: collectedIds().length > 0 && collectedIds().every(id => state.attackTags[id]), page: "evidence", target: "[data-tag-evidence]" },
+            { hint: "verdicts", label: "Give your verdict on the five hypotheses", done: Object.keys(lesson.hypotheses).every(id => state.hypothesisOverrides[id]), page: "hypotheses", target: "#hypothesisGrid" },
+            { hint: "alerts", label: "Decide on the other three alerts in the inbox", done: falseAlarmsDecided() === 3, page: "inbox", target: "#socInbox" },
             { label: "The Incident Commander decides on containment", done: p[2][2], owner: "Incident Commander" }
           ]
         },
         {
           title: "Recover and report",
-          text: "The fix is tested and deployed by other roles; your part is the incident report.",
+          text: "Other roles test and deploy the fix. You write a detection rule and the incident report.",
           steps: [
+            { hint: "rule", label: "Write a rule that would catch this attack next time", done: Boolean(state.rule.best), page: "detection", target: "#ruleQuery" },
             { label: "The AppSec Engineer tests the patch", done: p[3][0], owner: "AppSec Engineer" },
             { label: "The patch is approved for production", done: p[3][1], owner: "Incident Commander" },
             { label: "Bring report readiness to 80% or more", done: p[3][2], blocked: !state.patchDeployed, wait: "Unlocks after the patch is live.", page: "reportbuilder", target: "#reportChecklist" }
@@ -1930,6 +1995,14 @@
       if (step.page && document.body.dataset.activePage !== step.page) showPage(step.page);
       if (step.prepare) step.prepare();
       window.requestAnimationFrame(() => spotlight(step.target));
+    }
+
+    function wireHint(root) {
+      root.querySelector("[data-hint]")?.addEventListener("click", event => {
+        takeHint(event.currentTarget.dataset.hint);
+        renderObjective();
+        (root.querySelector("[data-hint]") || root.querySelector(".btn.primary"))?.focus({ preventScroll: true });
+      });
     }
 
     function stepButtonLabel(step) {
@@ -1993,10 +2066,10 @@
             : step.page ? `On the ${escapeHtml(pageName(step.page))} page` : "";
           // Only the next step gets a button, so there is one obvious thing to press.
           const button = isNext && !step.done && !step.owner && !step.blocked
-            ? `<button class="btn primary" type="button" data-mission-step="${i}">${escapeHtml(stepButtonLabel(step))}</button>` : "";
+            ? `<span class="step-actions">${hintParts(step).button}<button class="btn primary" type="button" data-mission-step="${i}">${escapeHtml(stepButtonLabel(step))}</button></span>` : "";
           return `<li class="mission-step is-${status}">
             <span class="step-mark" aria-hidden="true">${step.done ? "" : i + 1}</span>
-            <span class="step-text"><b>${escapeHtml(step.label)}</b>${where ? `<span>${step.done ? "Done" : where}</span>` : ""}</span>
+            <span class="step-text"><b>${escapeHtml(step.label)}</b>${where ? `<span>${step.done ? "Done" : where}</span>` : ""}${isNext ? hintParts(step).text : ""}</span>
             ${button}
           </li>`;
         }).join(""));
@@ -2007,6 +2080,7 @@
               runStep(now.objective.steps[Number(button.dataset.missionStep)]);
             });
           });
+          wireHint(els.missionSteps);
         }
       }
 
@@ -2027,14 +2101,16 @@
           } else if (next && next.owner) {
             body = `<span class="mission-bar-next"><b>Waiting on the ${escapeHtml(next.owner)}:</b> ${escapeHtml(next.label)}. Use Switch role to play that part yourself.</span>`;
           } else if (next) {
-            body = `<span class="mission-bar-next"><b>Next step:</b> ${escapeHtml(next.label)}</span>`;
-            action = `<button class="btn primary" type="button" data-mission-next>${escapeHtml(stepButtonLabel(next))}</button>`;
+            const hint = hintParts(next);
+            body = `<span class="mission-bar-next"><b>Next step:</b> ${escapeHtml(next.label)}</span>${hint.text}`;
+            action = `${hint.button}<button class="btn primary" type="button" data-mission-next>${escapeHtml(stepButtonLabel(next))}</button>`;
           } else {
             body = `<span class="mission-bar-next">This objective is complete.</span>`;
           }
           if (setHTML(els.missionBar, `<div class="mission-bar-text">${lead}${body}</div>${action}`)) {
             const nextButton = els.missionBar.querySelector("[data-mission-next]");
             if (nextButton) nextButton.addEventListener("click", () => runStep(missionPosition().next));
+            wireHint(els.missionBar);
           }
         }
       }
@@ -2278,18 +2354,17 @@
       if (command === "help") {
         state.terminalLines.push("commands: timeline | search src_ip=\"198.51.100.24\" | WAFLogs | where SourceIP == \"198.51.100.24\" | DatabaseLogs | where records_read > 100 | block sqli | block 198.51.100.24 | isolate web-01 | snapshot db");
       } else if (command === "timeline") {
-        state.terminalLines.push("09:10:07 /admin/export probed, denied\n09:10:28 SQLi payload returns 200 and 48 KB\n09:10:35 WAF alert SQLI_GENERIC_17, monitor mode\n09:11:44 users table read, 247 rows\n09:19:22 customers report wrong profile data\n09:27:08 admin login failed");
-        state.evidence = clamp(state.evidence + 5, 0, 100);
+        const inCase = evidenceGameRows.filter(row => state.collectedEvidence[row.id]).sort((a, b) => a.time.localeCompare(b.time));
+        state.terminalLines.push(inCase.length ? `timeline of your case file\n${inCase.map(row => row.text).join("\n")}` : "your case file is empty. add records to it to build the timeline");
         state.attackerHold = Math.max(state.attackerHold, 20);
       } else if (scenarioRuntime && (command.startsWith("search ") || /^[a-z]+logs\b/i.test(raw.trim()) || raw.includes("|"))) {
         const result = scenarioRuntime.queryTelemetry(raw);
         state.siemQuery = raw;
         state.siemResults = result;
-        state.terminalLines.push(scenarioRuntime.formatTerminalResult(result));
-        state.evidence = clamp(state.evidence + Math.min(8, result.discoveries.length * 3), 0, 100);
-        if (result.discoveries.length) {
+        state.terminalLines.push(scenarioRuntime.formatTerminalResult(state.difficulty === "Beginner" ? result : { ...result, discoveries: [] }));
+        if (countDiscoveries(result, 3, 8).length) {
           state.attackerHold = Math.max(state.attackerHold, 25);
-          logAction(`SIEM terminal discovery: ${result.discoveries[0]}`);
+          logAction("Terminal search returned events linked to the alert");
         }
         syncRuntimeState();
       } else if (command.includes("block")) {
@@ -2339,6 +2414,18 @@
       renderObjective();
     }
 
+    // The Evidence Center list: the key records mixed with routine events, in time order.
+    function logRows() {
+      const names = { HTTPLogs: "HTTP", WAFLogs: "WAF", DatabaseLogs: "DB", AuthLogs: "IAM" };
+      const decoys = (scenarioRuntime?.getDecoys() || []).map(row => ({ id: row.event_id, source: names[row.source] || row.source, ip: row.src_ip, time: row.timestamp.slice(11, 19), sourceHost: row.hostname, text: window.IRSimulation.describeEvent(row) }));
+      // Every row is worded the same way, so the wording does not give the key records away.
+      const keys = evidenceGameRows.map(row => {
+        const event = scenarioRuntime?.getEvidenceEvent(row.id);
+        return event ? { ...row, text: window.IRSimulation.describeEvent(event) } : row;
+      });
+      return keys.concat(decoys).sort((a, b) => a.time.localeCompare(b.time));
+    }
+
     function renderEvidenceGame() {
       if (!els.evidenceLogRows) return;
       if (state.role === "AppSec Engineer") {
@@ -2370,18 +2457,12 @@
         });
         return;
       }
-      const filtered = state.evidenceFilter !== "all";
-      const visibleRows = evidenceGameRows.filter(row => !filtered || row.ip === state.evidenceFilter || row.source === state.evidenceFilter);
-      els.evidenceLogRows.innerHTML = `${filtered ? `<div class="filter-note"><span>Showing ${escapeHtml(state.evidenceFilter)} only</span><button class="text-btn" type="button" data-evidence-filter="all">Show all log events</button></div>` : ""}${visibleRows.map(row => `<button class="pick is-log ${row.suspicious ? "is-suspicious" : ""} ${state.highlightEvidenceId === row.id ? "is-highlight" : ""}" type="button" data-evidence-row="${row.id}" aria-pressed="${state.selectedEvidenceRow === row.id}">
+      els.evidenceLogRows.innerHTML = logRows().map(row => `<button class="pick is-log" type="button" data-evidence-row="${row.id}" aria-pressed="${state.selectedEvidenceRow === row.id}">
         <span class="pick-time">${row.time}</span>
         <span class="pick-main"><b>${row.source}</b><code>${escapeHtml(row.text.replace(/^\d\d:\d\d:\d\d\s*/, ""))}</code></span>
-        ${state.collectedEvidence[row.id] ? `<span class="in-case">In case file</span>` : ""}
-      </button>`).join("")}`;
+        ${state.collectedEvidence[row.id] ? `<span class="in-case">In case file</span>` : state.ruledOut[row.id] ? `<span class="in-case is-out">Ruled out</span>` : ""}
+      </button>`).join("");
       htmlCache.delete(els.evidenceLogRows);
-      els.evidenceLogRows.querySelectorAll("[data-evidence-filter]").forEach(button => button.addEventListener("click", () => {
-        state.evidenceFilter = button.dataset.evidenceFilter;
-        renderEvidenceGame();
-      }));
       els.evidenceLogRows.querySelectorAll("[data-evidence-row]").forEach(button => {
         button.addEventListener("click", () => inspectEvidenceRow(button.dataset.evidenceRow));
         button.addEventListener("contextmenu", event => {
@@ -2471,78 +2552,46 @@
 
     function renderEventInspector() {
       if (!els.eventInspector || ["AppSec Engineer", "Legal/Compliance"].includes(state.role)) return;
-      const row = evidenceGameRows.find(item => item.id === state.selectedEvidenceRow);
+      const row = logRows().find(item => item.id === state.selectedEvidenceRow);
       htmlCache.delete(els.eventInspector);
       if (!row) {
-        els.eventInspector.innerHTML = `<p class="empty">Pick an event to see what it means and add it to the case.</p>`;
+        els.eventInspector.innerHTML = `<p class="empty">Pick an event, then decide if it belongs in the case.</p>`;
         return;
       }
-      const score = row.suspicious ? 87 : 18;
       const inCase = Boolean(state.collectedEvidence[row.id]);
+      const ruledOut = Boolean(state.ruledOut[row.id]);
+      const why = inCase ? row.details : ruledOut && !evidenceGameRows.some(item => item.id === row.id) ? whyNotEvidence(scenarioRuntime.getEvent(row.id)) : "";
       els.eventInspector.innerHTML = `
-        <h3>${row.id} from ${row.source}</h3>
-        <p>${escapeHtml(row.details)}</p>
+        <h3>${row.source} event at ${row.time}</h3>
+        <p><code>${escapeHtml(row.text.replace(/^\d\d:\d\d:\d\d\s*/, ""))}</code></p>
+        ${why ? `<p>${escapeHtml(why)}</p>` : ""}
         <dl class="kv">${kvRows([
-          ["Suspicion score", `${score}%`],
           ["Source IP", escapeHtml(row.ip)],
-          ["Host", escapeHtml(row.sourceHost)],
-          ["Related events", evidenceGameRows.filter(item => item.ip === row.ip && item.id !== row.id).length]
+          ["Host", escapeHtml(row.sourceHost)]
         ])}</dl>
         <div class="actions">
           <button class="btn primary" type="button" data-inspector-action="add" ${inCase ? "disabled" : ""}>${inCase ? "In case file" : "Add to case"}</button>
-          <button class="btn ghost" type="button" data-inspector-action="dismiss">Mark irrelevant</button>
+          ${inCase || ruledOut ? "" : `<button class="btn ghost" type="button" data-inspector-action="dismiss">Rule out</button>`}
         </div>
-        <div class="follow-up"><span>Look further</span>
-          <button class="text-btn" type="button" data-inspector-action="ip">Pivot on IP</button>
-          <button class="text-btn" type="button" data-inspector-action="db">Search database activity</button>
+        <div class="follow-up"><span>Look further in the SIEM</span>
+          ${row.ip === "n/a" ? "" : `<button class="text-btn" type="button" data-inspector-action="ip">Same address</button>`}
+          <button class="text-btn" type="button" data-inspector-action="host">Same host</button>
         </div>`;
-      els.eventInspector.querySelectorAll("[data-inspector-action]").forEach(button => button.addEventListener("click", () => {
+      els.eventInspector.querySelectorAll("[data-inspector-action]").forEach(button => button.addEventListener("click", async () => {
         const action = button.dataset.inspectorAction;
-        if (action === "add") collectEvidence(row.id);
-        if (action === "ip") {
-          state.evidenceFilter = row.ip;
-          logAction(`Pivoted Evidence Center on IP ${row.ip}`);
-          runSocCommand(`search ip ${row.ip}`);
-          showPivotResults(row, "ip");
-          renderEvidenceGame();
-        }
-        if (action === "db") {
-          state.evidence = clamp(state.evidence + 6, 0, 100);
-          state.selectedEvidenceRow = "E-005";
-          state.evidenceFilter = "DB";
-          logAction("Searched DB activity related to exploit request");
-          toast("Database pivot complete", "DB-8841 correlated with HTTP request. Evidence +6%");
-          showPivotResults(row, "db");
-          renderEvidenceGame();
-          renderMetrics();
-        }
+        if (action === "add") await addToCase(row.id);
         if (action === "dismiss") {
-          state.attackerProgress = clamp(state.attackerProgress + 4, 0, 100);
-          toast("Event dismissed", "If this was relevant, attacker progress continues.", "bad");
+          state.ruledOut[row.id] = true;
+          if (row.suspicious) state.attackerProgress = clamp(state.attackerProgress + 4, 0, 100);
+          logAction(`${row.source} event at ${row.time} ruled out`);
           renderMetrics();
         }
-      }));
-    }
-
-    function showPivotResults(row, type) {
-      if (type === "db") {
-        openDrawer("Database Activity Results", `<div class="report-section"><strong>Correlation</strong><span>${row.id} → DB-8841</span></div>
-          <div class="report-section"><strong>Query actor</strong><span>web_portal_ro via customer-portal-prod</span></div>
-          <div class="report-section"><strong>Tables touched</strong><span>users, customers</span></div>
-          <div class="report-section"><strong>Records accessed</strong><span>247 customer records; external exfiltration not established</span></div>
-          <div class="report-section"><strong>Suspicious query</strong><span>SELECT email,password_hash FROM users through injected customer id parameter</span></div>
-          <div class="actions"><button class="btn primary" type="button" data-pivot-add="E-005">Add DB evidence</button><button class="btn" type="button" data-pivot-add="E-008">Check customer impact</button></div>`);
-      } else {
-        openDrawer("IP Pivot Results", `<div class="report-section"><strong>Source</strong><span>${row.ip}</span></div>
-          <div class="report-section"><strong>HTTP requests</strong><span>17 requests in 9 minutes</span></div>
-          <div class="report-section"><strong>Routes touched</strong><span>/customers → /admin/export → /customers?id=12 UNION SELECT</span></div>
-          <div class="report-section"><strong>Related events</strong><span>WAF-1192, HTTP-8841, DB-8841, NET-4432</span></div>
-          <div class="report-section"><strong>Customer-impact signal</strong><span>09:19:22 support reports profile-data mix-up; no outbound dump confirmed</span></div>
-          <div class="actions"><button class="btn primary" type="button" data-pivot-add="E-003">Add HTTP exploit</button><button class="btn" type="button" data-pivot-add="E-004">Add WAF alert</button><button class="btn" type="button" data-pivot-add="E-008">Add customer impact</button></div>`);
-      }
-      document.querySelectorAll("[data-pivot-add]").forEach(button => button.addEventListener("click", () => {
-        collectEvidence(button.dataset.pivotAdd);
-        closeDrawer();
+        if (action === "ip" || action === "host") {
+          showPage("siem");
+          pivotSiem(action === "ip" ? "src_ip" : "hostname", action === "ip" ? row.ip : row.sourceHost);
+          return;
+        }
+        renderEvidenceGame();
       }));
     }
 
@@ -2701,7 +2750,6 @@
           noteMistake("escalate", "You escalated before the evidence was ready", "The Incident Commander needs the HTTP, WAF and database records to decide on containment.");
           toast("Escalation blocked", "Collect HTTP, WAF, and DB evidence before handing off to Commander.", "bad");
           showPage("evidence");
-          state.highlightEvidenceId = state.collectedEvidence["E-003"] ? state.collectedEvidence["E-004"] ? "E-005" : "E-004" : "E-003";
           renderEvidenceGame();
           return;
         }
@@ -3283,6 +3331,26 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
       els.contextMenu.style.display = "block";
       els.contextMenu.style.left = `${x}px`;
       els.contextMenu.style.top = `${y}px`;
+    }
+
+    // "Add to case" on any log event. Key records go into the case file; an unrelated one comes back with the reason.
+    async function addToCase(id) {
+      const event = scenarioRuntime?.getEvent(id);
+      const key = evidenceGameRows.find(row => row.id === id || row.id === event?.evidenceId);
+      if (key) {
+        delete state.ruledOut[id];
+        delete state.ruledOut[key.id];
+        await collectEvidence(key.id);
+        return;
+      }
+      if (!event || state.ruledOut[id]) return;
+      const why = whyNotEvidence(event);
+      if (!why) return toast("Part of the attack", "Good find. It leads up to the attack, but it is not one of the key records.", "good");
+      state.ruledOut[id] = true;
+      noteMistake("noise", `You added ${id} to the case`, why);
+      logAction(`${id} checked and ruled out`);
+      toast(`${id} does not belong in the case`, why, "bad");
+      renderEvidenceGame();
     }
 
     async function collectEvidence(id) {
@@ -4362,9 +4430,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
           const target = reportPlan().items[Number(button.dataset.missingTarget)];
           logAction(`Navigated to missing report item: ${target.missing}`);
           if (target.evidenceId) {
-            state.highlightEvidenceId = target.evidenceId;
-            state.selectedEvidenceRow = target.evidenceId;
-            state.evidenceFilter = "all";
+            state.selectedEvidenceRow = null;
           }
           showPage(target.page);
           if (target.view) window.PageViews.show(target.page, target.view);
@@ -4494,7 +4560,8 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
       comms: "comms",
       ai: "copilot",
       reportbuilder: "report",
-      realcase: "real-case"
+      realcase: "real-case",
+      detection: "detection-lab"
     };
     const SLUG_PAGES = Object.fromEntries(Object.entries(PAGE_SLUGS).map(([page, slug]) => [slug, page]));
     let restoringFromHistory = false;
@@ -4568,7 +4635,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
       window.PageViews.mark("evidence", "events", { label: evidenceTabs[0] });
       window.PageViews.mark("evidence", "case", { label: evidenceTabs[1] });
       if (els.evidenceTimelineTitle) els.evidenceTimelineTitle.textContent = state.role === "Legal/Compliance" ? "Compliance Evidence Timeline" : "Evidence Timeline";
-      if (els.evidenceGameIntro) els.evidenceGameIntro.textContent = state.role === "AppSec Engineer" ? "Follow the technical chain from exploit payload to application code, SQL behavior, patch diff, and regression results." : state.role === "Legal/Compliance" ? "Preserve the decision chain from security incident to personal data, exposure, notification threshold, legal decision, and communication approval." : "Find suspicious events and add them to the case. Evidence collected here improves report readiness.";
+      if (els.evidenceGameIntro) els.evidenceGameIntro.textContent = state.role === "AppSec Engineer" ? "Follow the technical chain from exploit payload to application code, SQL behavior, patch diff, and regression results." : state.role === "Legal/Compliance" ? "Preserve the decision chain from security incident to personal data, exposure, notification threshold, legal decision, and communication approval." : "Find the events that belong to the attack and add them to the case. Routine events are mixed in, and adding one costs a few points.";
       document.querySelectorAll(".page-section").forEach(section => {
         section.classList.toggle("active", section.dataset.pageSection === page);
       });
@@ -4595,10 +4662,10 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
         if (state.role === "Legal/Compliance" && !["Incident Facts", "Personal Data", "Exposure", "Business Impact", "Legal Record"].includes(state.activeTab)) state.activeTab = "Incident Facts";
         renderEvidence();
         renderEvidenceTimeline();
-        if (state.highlightEvidenceId) state.selectedEvidenceRow = state.highlightEvidenceId;
         renderEvidenceGame();
       }
       if (page === "reportbuilder") renderReportBuilder();
+      if (page === "detection") renderDetection();
       if (page === "realcase") setHTML($("realCase"), realCaseHTML());
       if (page === "ai") renderAI("next");
       if (page === "warroom" && state.role === "Incident Commander") renderCommanderWarRoom();
@@ -4766,7 +4833,8 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
     function buildReport() {
       const journey = incidentJourneyItems();
       const skills = roleSkills();
-      const score = Math.round(skills.reduce((sum, item) => sum + item[1], 0) / skills.length);
+      const hints = hintsUsed(state.role);
+      const score = Math.max(0, Math.round(skills.reduce((sum, item) => sum + item[1], 0) / skills.length) - HINT_COST * hints);
       const clock = state.incidentClock;
       return {
         role: state.role,
@@ -4774,6 +4842,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
         status: clock.closedAt !== null || journey.every(item => item[1]) ? "Closed" : state.risk <= 35 || state.patchDeployed ? "Resolved, follow-up work still open" : state.risk <= 55 ? "Partial containment" : "Major incident",
         score,
         skills,
+        hints,
         debrief: clock.closedAt === null ? null : buildDebrief(),
         risk: state.risk,
         evidence: state.evidence,
@@ -4841,6 +4910,7 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
         </div>
         <div data-pane="final:score">
           <ul class="score-list">${report.skills.map(bar).join("")}</ul>
+          ${report.hints ? kv([["Hints used", `${report.hints}, ${report.hints * HINT_COST} points off the total`]]) : ""}
           ${report.role !== "SOC Analyst" ? "" : kv([["Evidence you missed", missedEvidence.length ? missedEvidence.join(", ") : "None. You collected all the critical evidence."]])}
         </div>
         <div data-pane="final:debrief">${debriefHTML(report.debrief)}</div>
@@ -4979,8 +5049,6 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
       state.serviceHealth = 100;
       state.detectedTime = null;
       state.containmentTime = null;
-      state.evidenceFilter = "all";
-      state.highlightEvidenceId = null;
       state.elapsedSeconds = 0;
       state.recordsExposed = null;
       state.incidentClock = {
@@ -5088,9 +5156,9 @@ ${state.appsecTraceInspected ? "Trace: req.query.id -> id -> query -> db.query()
 
     // What a student has to do before an unknown system shows up on the map.
     const nodeHints = {
-      waf: "Collect the WAF alert, E-004, to place this system on the map.",
-      db: "Collect the database event, E-005, to place this system on the map.",
-      soc: "Collect the sign-in event, E-006, to place this team on the map.",
+      waf: "Collect the WAF alert that matched the attack to place this system on the map.",
+      db: "Collect the database event that belongs to the attack to place this system on the map.",
+      soc: "Collect the sign-in event that belongs to the attack to place this team on the map.",
       legal: "Gather more evidence to bring this team into the picture."
     };
 
@@ -5781,8 +5849,6 @@ The value from the request ends up inside the SQL that runs.</div><p>Read the co
     });
     els.requestIsolationBtn.addEventListener("click", () => {
       if (requestPortalIsolation()) return;
-      state.highlightEvidenceId = "E-003";
-      state.selectedEvidenceRow = "E-003";
       showPage("evidence");
       renderEvidenceGame();
     });
@@ -5815,6 +5881,12 @@ The value from the request ends up inside the SQL that runs.</div><p>Read the co
       event.preventDefault();
       runSiemQuery(els.siemQueryInput.value);
     });
+    $("ruleQuery").addEventListener("input", event => {
+      state.rule.draft = event.target.value;
+      $("deployRuleBtn").disabled = !state.rule.last || state.rule.last.query !== state.rule.draft.trim();
+    });
+    $("testRuleBtn").addEventListener("click", testRuleDraft);
+    $("deployRuleBtn").addEventListener("click", deployRuleDraft);
     if (els.hypothesisForm) els.hypothesisForm.addEventListener("submit", event => {
       event.preventDefault();
       addCustomHypothesis();
@@ -5843,7 +5915,7 @@ The value from the request ends up inside the SQL that runs.</div><p>Read the co
     }
     els.contextMenu.querySelectorAll("button").forEach(button => button.addEventListener("click", () => {
       const action = button.dataset.contextAction;
-      if (action === "evidence") collectEvidence(state.contextEvidenceId);
+      if (action === "evidence") addToCase(state.contextEvidenceId);
       if (action === "ip") runSocCommand("search ip 198.51.100.24");
       if (action === "timeline") runSocCommand("timeline");
       if (action === "escalate") state.approvals.push({ type: "evidence escalation", status: "pending" });

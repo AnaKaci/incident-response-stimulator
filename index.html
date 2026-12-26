@@ -83,6 +83,7 @@
       </div>
       <div class="nav-group" role="group" aria-labelledby="nav-group-close-out">
         <span class="nav-group-label" id="nav-group-close-out">Close out</span>
+        <button class="nav-btn" type="button" data-page="detection">Detection Lab</button>
         <button class="nav-btn" type="button" data-page="reportbuilder" id="reportBuilderNavBtn">Report Builder</button>
         <button class="nav-btn" type="button" data-page="realcase">Real Case</button>
       </div>
@@ -241,7 +242,7 @@
         <div class="page-section" data-page-section="siem">
           <section class="panel simulation-card">
             <h2>Mini SIEM</h2>
-            <p class="small">Search scenario telemetry, pivot on indicators, and collect evidence from discovered events.</p>
+            <p class="small">Search every log in the exercise. Add an event to the case only when you can say how it belongs to the attack. An unrelated event costs a few points and comes back with the reason.</p>
             <form class="siem-query-row" id="siemQueryForm">
               <input id="siemQueryInput" type="text" autocomplete="off" spellcheck="false" aria-label="SIEM query" value="search src_ip=&quot;198.51.100.24&quot;">
               <button class="btn primary" type="submit">Run query</button>
@@ -250,7 +251,11 @@
               <span id="savedSearchesLabel">Saved searches</span>
               <div class="query-examples" id="queryExamples" role="group" aria-labelledby="savedSearchesLabel"></div>
             </div>
-            <div id="siemSummary"></div>
+            <details class="more" data-key="query-help">
+              <summary>How to write a query</summary>
+              <div class="feedback" id="queryHelp"></div>
+            </details>
+            <div id="siemSummary" aria-live="polite"></div>
             <div class="table-scroll" tabindex="0" role="region" aria-label="Query results">
               <table class="data-table" id="siemTable"></table>
             </div>
@@ -401,7 +406,7 @@
         <div class="page-section" data-page-section="evidence">
           <section class="panel simulation-card">
             <h2 id="evidenceGameTitle">Evidence Collection Game</h2>
-            <p class="small" id="evidenceGameIntro">Find suspicious events and add them to the case. Evidence collected here improves report readiness.</p>
+            <p class="small" id="evidenceGameIntro">Find the events that belong to the attack and add them to the case. Routine events are mixed in, and adding one costs a few points.</p>
             <div class="view-tabs" data-view-tabs="evidence" aria-label="Evidence views">
               <button data-view-tab="events">Log events</button>
               <button data-view-tab="case">Case file</button>
@@ -463,6 +468,26 @@
               <button class="btn primary" id="generateReportBtn" type="button">Generate draft</button>
               <button class="btn" id="closeIncidentBtn" type="button" disabled>Close incident</button>
             </div>
+          </section>
+        </div>
+
+        <div class="page-section" data-page-section="detection">
+          <section class="panel simulation-card">
+            <h2>Detection Lab</h2>
+            <p class="small">Write a rule that catches SQL injection without flagging normal customers. Test it as often as you like on the practice log. Your score comes from new traffic the rule has never seen, and each false alarm there costs 25 points.</p>
+            <p class="pane-lead">Write a rule that catches SQL injection and leaves normal customers alone. It uses the same language as the SIEM. When you deploy it, it runs on new traffic, where each false alarm costs 25 points.</p>
+            <label class="field" for="ruleQuery">Your rule
+              <textarea id="ruleQuery" name="rule" rows="3" spellcheck="false" autocomplete="off" placeholder='HTTPLogs | where uri contains "..."'></textarea>
+            </label>
+            <div class="actions">
+              <button class="btn" id="testRuleBtn" type="button">Test on the practice log</button>
+              <button class="btn primary" id="deployRuleBtn" type="button" disabled>Deploy the rule</button>
+            </div>
+            <div class="feedback" id="ruleResult" aria-live="polite"></div>
+            <details class="more" data-key="practice-log">
+              <summary>Read the practice log</summary>
+              <div class="table-scroll" tabindex="0" role="region" aria-label="Practice log"><table class="data-table" id="practiceLog"></table></div>
+            </details>
           </section>
         </div>
 

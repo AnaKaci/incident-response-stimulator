@@ -457,6 +457,7 @@
   function compareValues(left, operator, right) {
     const value = left === undefined || left === null ? "" : String(left);
     const target = String(right ?? "");
+    if (operator === "not contains") return !value.toLowerCase().includes(target.toLowerCase());
     if (operator === "contains") return value.toLowerCase().includes(target.toLowerCase());
     if (operator === "!=") return value.toLowerCase() !== target.toLowerCase();
     if (operator === ">" || operator === "<" || operator === ">=" || operator === "<=") {
@@ -469,6 +470,139 @@
       if (operator === "<=") return a <= b;
     }
     return value.toLowerCase() === target.toLowerCase();
+  }
+
+  // Fields the exercise needs but a student must not see: they mark which events matter.
+  const INTERNAL_FIELDS = ["evidenceId", "signalKey", "summary", "attack", "decoy", "why"];
+
+  function publicRow(row) {
+    return Object.fromEntries(Object.entries(row).filter(([key]) => !INTERNAL_FIELDS.includes(key)));
+  }
+
+  // What an event says, in plain words and without judging it.
+  function describeEvent(row) {
+    if (row.event_type === "http_request") return `${row.http_method || "GET"} ${row.uri}, status ${row.status_code}, ${Number(row.bytes_received || 0).toLocaleString("en-US")} bytes`;
+    if (row.event_type === "waf_alert") return `${row.rule} matched ${row.uri}, ${row.action === "monitor" ? "not blocked" : row.action}`;
+    if (row.event_type === "database_query") return `${row.username} read ${Number(row.records_read || 0).toLocaleString("en-US")} rows from ${row.table}`;
+    if (row.event_type === "authentication") return `Login for ${row.username}, ${row.result}`;
+    if (row.event_type === "customer_complaint") return `${row.ticket_count} tickets: customers see another customer's profile data`;
+    if (row.event_type === "log_gap") return row.summary;
+    return [String(row.event_type || "event").replace(/_/g, " "), row.action, row.command_line || row.uri].filter(Boolean).join(", ");
+  }
+
+  // The known name closest to what was typed, or "" when nothing is close.
+  function closest(word, names) {
+    const distance = (a, b) => {
+      let row = Array.from({ length: b.length + 1 }, (_, index) => index);
+      for (let i = 1; i <= a.length; i += 1) {
+        const next = [i];
+        for (let j = 1; j <= b.length; j += 1) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        row = next;
+      }
+      return row[b.length];
+    };
+    const best = names.map(name => [name, distance(String(word).toLowerCase(), name.toLowerCase())]).sort((a, b) => a[1] - b[1])[0];
+    return best && best[1] <= Math.max(2, Math.floor(String(word).length / 3)) ? best[0] : "";
+  }
+
+  // Reads a query and collects every problem in it, so the student can be told what to change.
+  function parseQuery(rawQuery, rows) {
+    const query = String(rawQuery || "").trim();
+    const errors = [];
+    const parsed = { original: query, source: null, wheres: [], sort: null, limit: 50, project: null, aggregate: null, freeText: null, errors };
+    const sources = Array.from(new Set(rows.map(row => row.source).filter(Boolean))).sort();
+    const fields = Array.from(new Set(rows.flatMap(row => Object.keys(publicRow(row))))).sort();
+    const didYouMean = (word, names) => {
+      const match = closest(word, names);
+      return match ? ` Did you mean ${match}?` : "";
+    };
+    // Quoted text is set aside first, so a | or an "and" inside quotes is not read as part of the query.
+    const quoted = [];
+    const masked = query.replace(/"([^"]*)"/g, (_, text) => `\u0001${quoted.push(text) - 1}\u0001`);
+    const restore = text => String(text).trim().replace(/\u0001(\d+)\u0001/g, (_, index) => quoted[Number(index)]);
+    if (masked.includes('"')) errors.push('A quote is opened but never closed. Put text between two quotes, like "UNION".');
+    const checkField = name => {
+      const field = normalizeField(name);
+      if (!fields.some(item => item.toLowerCase() === field.toLowerCase())) errors.push(`There is no field called ${name}.${didYouMean(name, fields)}`);
+      return field;
+    };
+
+    const parts = masked.split("|").map(part => part.trim());
+    if (parts.length > 1 && parts.some(part => !part)) errors.push("There is an empty step next to a |. Remove the | or write a step after it.");
+    const [first, ...steps] = parts.filter(Boolean);
+    if (!first) {
+      errors.push("Write a query first. Start with a log source, such as WAFLogs, or with search.");
+      return parsed;
+    }
+    if (/^search\b/i.test(first)) {
+      const body = first.replace(/^search\s*/i, "").trim();
+      const pair = /([a-zA-Z0-9_]+)\s*={1,2}\s*(\u0001\d+\u0001|[^\s"]+)/g;
+      const legacy = body.match(/^(ip|src_ip|source_ip|user|username)\s+([a-zA-Z0-9_.-]+)$/i);
+      if (!body) errors.push('Say what to search for, like search src_ip="198.51.100.24".');
+      else if (legacy) parsed.wheres.push([[{ field: checkField(legacy[1]), operator: "==", value: legacy[2] }]]);
+      else if (pair.test(body) && !body.replace(pair, "").replace(/\band\b/gi, "").trim()) {
+        for (const [, name, value] of body.matchAll(pair)) parsed.wheres.push([[{ field: checkField(name), operator: "==", value: restore(value) }]]);
+      } else parsed.freeText = restore(body);
+    } else {
+      const source = sources.find(name => name.toLowerCase() === first.toLowerCase());
+      if (source) parsed.source = source;
+      else if (/^(where|sort|project|fields|take|limit|summarize|stats)\b/i.test(first)) errors.push("Start with a log source, then add steps after a |. Example: WAFLogs | where severity == \"HIGH\".");
+      else errors.push(`There is no log source called ${restore(first)}.${didYouMean(first, sources)} Sources: ${sources.join(", ")}. To look for text in every log, put search in front of it.`);
+    }
+
+    steps.forEach(step => {
+      const word = step.split(/\s+/)[0];
+      const rest = step.slice(word.length).trim();
+      const command = word.toLowerCase();
+      if (command === "where") {
+        parsed.wheres.push(rest.split(/\s+or\s+/i).map(group => group.split(/\s+and\s+/i).map(condition => {
+          const match = condition.trim().match(/^([a-zA-Z0-9_]+)\s*(==|=|!=|>=|<=|>|<|\bnot\s+contains\b|\bcontains\b)\s*(.+)$/i);
+          if (!match) {
+            errors.push(`"${restore(condition) || "where"}" is not a complete condition. Write a field, a comparison and a value, like status_code == 403.`);
+            return { field: "", operator: "==", value: "" };
+          }
+          const operator = match[2] === "=" ? "==" : match[2].toLowerCase().replace(/\s+/g, " ");
+          const value = restore(match[3]);
+          if (/[<>]/.test(operator) && !Number.isFinite(Number(value))) errors.push(`${operator} compares numbers, and "${value}" is not a number.`);
+          return { field: checkField(match[1]), operator, value };
+        })));
+      } else if (command === "sort") {
+        const match = rest.match(/^(?:by\s+)?([a-zA-Z0-9_]+)(?:\s+(asc|desc))?$/i);
+        if (match) parsed.sort = { field: checkField(match[1]), direction: (match[2] || "asc").toLowerCase() };
+        else errors.push("sort needs one field, and asc or desc if you want. Example: sort timestamp desc.");
+      } else if (command === "project" || command === "fields") {
+        parsed.project = rest.split(",").map(field => field.trim()).filter(Boolean);
+        if (!parsed.project.length) errors.push(`${command} needs the columns to show. Example: project timestamp, src_ip, uri.`);
+        parsed.project.forEach(checkField);
+      } else if (command === "take" || command === "limit") {
+        if (/^\d+$/.test(rest)) parsed.limit = Math.max(1, Math.min(200, Number(rest)));
+        else errors.push(`${command} needs a number. Example: ${command} 20.`);
+      } else if (command === "summarize" || command === "stats") {
+        const match = rest.match(/^count(?:\(\))?\s+by\s+([a-zA-Z0-9_]+)$/i);
+        if (match) parsed.aggregate = { type: "count", field: checkField(match[1]) };
+        else errors.push(`${command} counts events by one field. Example: summarize count by src_ip.`);
+      } else {
+        errors.push(`${restore(word)} is not a step this SIEM knows.${didYouMean(word, ["where", "sort", "project", "take", "summarize"])} Steps: where, sort, project, take, summarize.`);
+      }
+    });
+    parsed.errors = Array.from(new Set(errors));
+    return parsed;
+  }
+
+  function matchRows(parsed, rows) {
+    const text = parsed.freeText ? parsed.freeText.toLowerCase() : "";
+    return rows.filter(row => (!parsed.source || row.source === parsed.source)
+      && parsed.wheres.every(groups => groups.some(group => group.every(item => compareValues(readField(row, item.field), item.operator, item.value))))
+      && (!text || Object.values(publicRow(row)).some(value => String(value ?? "").toLowerCase().includes(text))));
+  }
+
+  // Runs a detection rule, written as a query, against any set of log rows.
+  function testRule(rawQuery, rows) {
+    const parsed = parseQuery(rawQuery, rows);
+    const errors = parsed.errors.slice();
+    if (parsed.aggregate) errors.push("A detection rule has to match single requests, so leave out summarize.");
+    if (!errors.length && !parsed.wheres.length && !parsed.freeText) errors.push("This matches every request. Add a where step that describes the attack.");
+    return errors.length ? { errors } : { errors: [], rows: matchRows(parsed, rows) };
   }
 
   function canonicalStringify(value) {
@@ -639,6 +773,27 @@
       }
     ];
 
+    // The two normal lookups in the case, the attacker's first attempts, and routine work that looks odd at first.
+    const http = (event_id, offset, src_ip, uri, status_code, bytes_received, extra = {}) => ({ event_id, offset, source: "HTTPLogs", hostname: "web-prod-01", src_ip, uri, status_code, bytes_received, event_type: "http_request", action: status_code < 400 ? "allowed" : "error", username: "anonymous", user_agent: "Mozilla/5.0", severity: "LOW", ...extra });
+    const waf = (event_id, offset, src_ip, uri, rule, confidence, extra) => ({ event_id, offset, source: "WAFLogs", hostname: "edge-waf-02", src_ip, uri, rule, confidence, event_type: "waf_alert", action: "monitor", status_code: 200, severity: "MEDIUM", user_agent: "Mozilla/5.0", ...extra });
+    const db = (event_id, offset, src_ip, username, table, records_read, extra = {}) => ({ event_id, offset, source: "DatabaseLogs", hostname: "db-prod-01", src_ip, dst_ip: "10.20.6.21", username, table, records_read, event_type: "database_query", action: "select", result: "success", severity: "LOW", http_method: "", ...extra });
+    const login = (event_id, offset, result, extra = {}) => ({ event_id, offset, source: "AuthLogs", hostname: "iam-prod", src_ip: "10.12.1.10", username: "admin", event_type: "authentication", action: "login", result, severity: "LOW", http_method: "", country: "AL", ...extra });
+    const context = [
+      http("HTTP-8836", 141, "198.51.100.24", "/customers?id=12", 200, 11468, { evidenceId: "E-001" }),
+      http("HTTP-8837", 145, "203.0.113.8", "/customers?id=13", 200, 11402, { evidenceId: "E-002" }),
+      http("HTTP-8839", 132, "198.51.100.24", "/customers?id=12'", 500, 512, { user_agent: "sqlmap/1.7", session_id: "sess-a91f", attack: true }),
+      http("HTTP-8840", 137, "198.51.100.24", "/customers?id=12 ORDER BY 3--", 500, 512, { user_agent: "sqlmap/1.7", session_id: "sess-a91f", attack: true }),
+      http("HTTP-8852", 201, "192.0.2.18", "/reports/annual-2025.pdf", 200, 48900, { decoy: true, why: "A public PDF is a large file, so a large response is normal here. Size alone proves nothing." }),
+      waf("WAF-1187", 96, "203.0.113.8", "/search?q=credit union select account", "SQLI_GENERIC_17", 41, { decoy: true, why: "A customer searched for \"credit union select account\". The words match the rule, but the search page is not the target and the response was normal." }),
+      waf("WAF-1195", 402, "198.51.100.88", "/support?message=<b>urgent</b>", "XSS_GENERIC_04", 38, { decoy: true, why: "A customer typed bold tags into a support message. It is a different rule, page and address." }),
+      db("DB-8829", 188, "10.20.8.30", "report_svc", "orders", 5200, { severity: "MEDIUM", decoy: true, why: "The reporting service reads the orders table for a daily report. It did not come through the portal." }),
+      db("DB-8860", 1320, "10.20.6.5", "backup_svc", "users", 18420, { severity: "MEDIUM", decoy: true, why: "This is the scheduled backup. It reads the same table, but from the backup server and with its own account." }),
+      login("IAM-2204", 262, "failed", { severity: "MEDIUM", decoy: true, why: "An administrator mistyped a password on the internal jump host and signed in 20 seconds later." }),
+      login("IAM-2205", 282, "success"),
+      login("IAM-2198", 60, "success")
+    ];
+    for (let index = 0; index < 28; index += 1) context.push(db(`DB-${8700 + index}`, 20 + index * 121, "10.20.4.17", "web_portal_ro", "customers", 1));
+    suspicious.push(...context);
     suspicious.forEach(row => {
       rows.push({
         dst_ip: "10.20.4.17",
@@ -795,63 +950,10 @@
       return Array.from(new Set(discoveries));
     }
 
-    function parseQuery(rawQuery) {
-      const query = String(rawQuery || "").trim();
-      const parts = query.split("|").map(part => part.trim()).filter(Boolean);
-      const parsed = {
-        original: query,
-        source: null,
-        filters: [],
-        sort: null,
-        limit: 50,
-        project: null,
-        aggregate: null,
-        freeText: null
-      };
-      if (!parts.length) return parsed;
-
-      const first = parts[0];
-      if (/^search\b/i.test(first)) {
-        const body = first.replace(/^search\s*/i, "").trim();
-        const keyValue = body.match(/^([a-zA-Z0-9_.-]+)\s*=\s*"?([^"]+)"?$/);
-        const legacyIp = body.match(/^(ip|src_ip|source_ip)\s+([0-9.]+)$/i);
-        const legacyUser = body.match(/^(user|username)\s+([a-zA-Z0-9_.-]+)$/i);
-        if (keyValue) parsed.filters.push({ field: keyValue[1], operator: "==", value: keyValue[2] });
-        else if (legacyIp) parsed.filters.push({ field: "src_ip", operator: "==", value: legacyIp[2] });
-        else if (legacyUser) parsed.filters.push({ field: "username", operator: "==", value: legacyUser[2] });
-        else parsed.freeText = body.replace(/^"|"$/g, "");
-      } else {
-        parsed.source = first;
-      }
-
-      parts.slice(1).forEach(part => {
-        const where = part.match(/^where\s+([a-zA-Z0-9_.-]+)\s*(==|=|!=|contains|>=|<=|>|<)\s*"?([^"]+)"?$/i);
-        const sort = part.match(/^sort\s+([a-zA-Z0-9_.-]+)(?:\s+(asc|desc))?$/i);
-        const project = part.match(/^(?:project|fields)\s+(.+)$/i);
-        const take = part.match(/^(?:take|limit)\s+(\d+)$/i);
-        const summarize = part.match(/^(?:summarize|stats)\s+count\s+by\s+([a-zA-Z0-9_.-]+)$/i);
-        if (where) parsed.filters.push({ field: where[1], operator: where[2] === "=" ? "==" : where[2].toLowerCase(), value: where[3] });
-        else if (sort) parsed.sort = { field: sort[1], direction: (sort[2] || "asc").toLowerCase() };
-        else if (project) parsed.project = project[1].split(",").map(field => field.trim()).filter(Boolean);
-        else if (take) parsed.limit = Math.max(1, Math.min(200, Number(take[1]) || 50));
-        else if (summarize) parsed.aggregate = { type: "count", field: summarize[1] };
-      });
-      return parsed;
-    }
-
     function queryTelemetry(rawQuery) {
-      const parsed = parseQuery(rawQuery);
-      let rows = telemetry.slice();
-      if (parsed.source) {
-        rows = rows.filter(row => String(row.source || "").toLowerCase() === parsed.source.toLowerCase());
-      }
-      parsed.filters.forEach(filter => {
-        rows = rows.filter(row => compareValues(readField(row, filter.field), filter.operator, filter.value));
-      });
-      if (parsed.freeText) {
-        const text = parsed.freeText.toLowerCase();
-        rows = rows.filter(row => canonicalStringify(row).toLowerCase().includes(text));
-      }
+      const parsed = parseQuery(rawQuery, telemetry);
+      if (parsed.errors.length) return { query: parsed.original, errors: parsed.errors, rows: [], total: 0, aggregate: null, discoveries: [], fields: null, hint: "" };
+      let rows = matchRows(parsed, telemetry);
       if (difficulty.label === "Expert") {
         rows = rows.filter(row => row.source !== "DetectionGaps" || parsed.original.toLowerCase().includes("gap"));
       }
@@ -907,13 +1009,14 @@
     }
 
     function formatTerminalResult(result) {
+      if (result.errors?.length) return `query error\n${result.errors.map(item => `- ${item}`).join("\n")}`;
       if (result.aggregate) {
         return result.aggregate.map(row => `${row.value}: ${row.count}`).join("\n") || "no aggregate rows";
       }
       const rows = result.rows.slice(0, 12);
       const lines = rows.map(row => {
         const time = row.timestamp ? timeLabel(row.timestamp) : "--:--:--";
-        return `${time} ${row.source} ${row.hostname || "-"} ${row.src_ip || "-"} ${row.username || "-"} ${row.event_type || "-"} ${row.severity || "-"} ${row.summary || row.uri || row.action || ""}`;
+        return `${time} ${row.source} ${row.hostname || "-"} ${row.src_ip || "-"} ${row.username || "-"} ${row.event_type || "-"} ${row.severity || "-"} ${describeEvent(row)}`;
       });
       const suffix = result.total > rows.length ? `\n... ${result.total - rows.length} more rows. Open SIEM for table view.` : "";
       const discoveries = result.discoveries.length ? `\nDISCOVERIES:\n${result.discoveries.map(item => `- ${item}`).join("\n")}` : "";
@@ -1206,6 +1309,9 @@
       recordDefenderAction,
       tick,
       getTelemetryCount: () => telemetry.length,
+      getEvent: id => telemetry.find(row => row.event_id === id) || null,
+      getEvidenceEvent: id => telemetry.find(row => row.evidenceId === id) || null,
+      getDecoys: () => telemetry.filter(row => row.decoy),
       serialize
     };
   }
@@ -1236,6 +1342,9 @@
     catalog: deepClone(EMBEDDED_SCENARIOS),
     loadCatalog,
     createRuntime,
+    testRule,
+    publicRow,
+    describeEvent,
     escapeHTML,
     deepClone
   };

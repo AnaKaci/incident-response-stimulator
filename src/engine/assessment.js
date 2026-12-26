@@ -12,7 +12,11 @@ function freshAssessment() {
     snapshotFirst: null,
     rootCauseLine: "",
     legalAnswers: {},
-    legalCites: {}
+    legalCites: {},
+    hints: {},
+    ruledOut: {},
+    discoveriesSeen: {},
+    rule: { draft: "", last: null, deploys: 0, best: null }
   };
 }
 
@@ -36,6 +40,67 @@ function noteReply(id, good, from, label) {
   if (state.firstReplies[key] === undefined) state.firstReplies[key] = good ? 100 : 0;
   else if (good && state.firstReplies[key] === 0) state.firstReplies[key] = 50;
   if (!good) noteMistake("reply", `You answered ${from} with "${label}"`, "The evidence did not support that message yet, or it left the reader without a reason.");
+}
+
+// Hints: each one shown takes HINT_COST off the score of the role that asked.
+const HINT_COST = 5;
+const hintKey = step => `${state.role}:${step.hint}`;
+const hintsUsed = role => Object.entries(state.hints).filter(([key]) => key.startsWith(`${role}:`)).reduce((sum, item) => sum + item[1], 0);
+
+function hintParts(step) {
+  const texts = step && step.hint && !step.done && !step.owner && !step.blocked ? lesson.hints[step.hint] : null;
+  if (!texts) return { text: "", button: "" };
+  const shown = state.hints[hintKey(step)] || 0;
+  return {
+    text: texts.slice(0, shown).map(text => `<span class="hint-line"><b>Hint</b> ${escapeHtml(text)}</span>`).join(""),
+    button: shown < texts.length ? `<button class="btn ghost" type="button" data-hint="${escapeHtml(hintKey(step))}">${shown ? "Another hint" : "Get a hint"} (${HINT_COST} points)</button>` : ""
+  };
+}
+
+function takeHint(key) {
+  state.hints[key] = (state.hints[key] || 0) + 1;
+  logAction(`Used a hint, ${HINT_COST} points off`);
+}
+
+// Why an event the student picked does not belong in the case, or "" if it is part of the attack.
+function whyNotEvidence(row) {
+  if (row.attack || row.signalKey || row.evidenceId) return "";
+  if (row.why) return row.why;
+  if (row.event_type === "http_request") return "This is a normal request: an ordinary address, a normal response and a normal size.";
+  if (row.event_type === "database_query") return "The portal read one customer, which is what a normal page view does.";
+  if (row.event_type === "authentication" && row.result === "success") return "This is a normal sign-in from the internal network.";
+  return "Nothing links this event to the customer portal or to the attacker.";
+}
+
+// ----- Detection rule -----
+const detectionRows = set => lesson.detection[set].map(([src_ip, uri, status_code, bytes_received, user_agent, attack, why], index) => ({
+  event_id: `REQ-${String(index + 1).padStart(2, "0")}`, source: "HTTPLogs", event_type: "http_request", http_method: "GET", src_ip, uri, status_code, bytes_received, user_agent, attack, why
+}));
+
+function runRule(query, set) {
+  const rows = detectionRows(set);
+  const result = window.IRSimulation.testRule(query, rows);
+  if (result.errors.length) return { errors: result.errors };
+  const matched = new Set(result.rows);
+  return {
+    errors: [],
+    caught: rows.filter(row => row.attack && matched.has(row)),
+    missed: rows.filter(row => row.attack && !matched.has(row)),
+    falseAlarms: rows.filter(row => !row.attack && matched.has(row)),
+    attacks: rows.filter(row => row.attack).length,
+    normal: rows.filter(row => !row.attack).length
+  };
+}
+
+// The share of attacks caught, minus 25 for each false alarm and 15 for each earlier deployment.
+function deployRule(query) {
+  const result = runRule(query, "unseen");
+  if (result.errors.length) return result;
+  const score = Math.max(0, Math.round(result.caught.length / result.attacks * 100) - 25 * result.falseAlarms.length - 15 * state.rule.deploys);
+  const entry = { query, caught: result.caught.length, attacks: result.attacks, falseAlarms: result.falseAlarms.length, score };
+  state.rule.deploys += 1;
+  if (!state.rule.best || score > state.rule.best.score) state.rule.best = entry;
+  return result;
 }
 
 // Returns the problems with the marked data types; an empty list means they match the evidence.
@@ -133,14 +198,15 @@ function roleSkills() {
   const answers = state.history.filter(Boolean);
   const points = { good: 100, warn: 50, bad: 0 };
   return [
-    ["Detection", Math.max(0, (handled ? 100 : status === "ASSIGNED" ? 50 : 0) - 40 * wrong("dismissed")), wrong("dismissed") ? "You dismissed the real alert" : handled ? "You worked on the real alert" : "The real alert was not investigated"],
+    ["Triage", Math.max(0, (handled ? 100 : status === "ASSIGNED" ? 50 : 0) - 40 * wrong("dismissed")), wrong("dismissed") ? "You dismissed the real alert" : handled ? "You worked on the real alert" : "The real alert was not investigated"],
     ["False alarms", Math.max(0, share(closed, 3) - 15 * wrong("falseAlarm")), `${closed} of 3 closed as false alarms${wrong("falseAlarm") ? `, ${wrong("falseAlarm")} escalated by mistake` : ""}`],
-    ["Evidence", share(found, 5), `${found} of 5 key records collected`],
+    ["Evidence", Math.max(0, share(found, 5) - 5 * wrong("noise")), `${found} of 5 key records collected${wrong("noise") ? `, ${wrong("noise")} unrelated ${wrong("noise") === 1 ? "event" : "events"} added` : ""}`],
     ["Preservation", state.snapshotFirst === null ? 0 : state.snapshotFirst ? 100 : 60, state.snapshotFirst === null ? "No database snapshot" : state.snapshotFirst ? "Snapshot taken before containment" : "Snapshot taken after containment changed the system"],
     ["ATT&CK mapping", share(tagged, Math.max(5, collectedIds().length)), `${tagged} of ${Math.max(5, collectedIds().length)} records matched to the right technique`],
     ["Analysis", share(right, theories.length), `${right} of ${theories.length} verdicts supported by the evidence`],
     ["Escalation", Math.max(0, (state.incidentClock.escalatedAt !== null ? 100 : 0) - 15 * wrong("escalate")), state.incidentClock.escalatedAt === null ? "Not escalated" : wrong("escalate") ? "Escalated after trying without enough evidence" : "Escalated with the evidence attached"],
     ["Containment", state.appliedRecs.contain ? 100 : state.terminalLines.some(line => line.includes("blocked at the edge")) ? 40 : 0, state.appliedRecs.contain ? "The payload is blocked from any address" : "The payload can still get through"],
+    ["Detection rule", state.rule.best ? state.rule.best.score : 0, state.rule.best ? `Caught ${state.rule.best.caught} of ${state.rule.best.attacks} new attacks with ${state.rule.best.falseAlarms} false ${state.rule.best.falseAlarms === 1 ? "alarm" : "alarms"}${state.rule.deploys > 1 ? `, deployed ${state.rule.deploys} times` : ""}` : "No rule deployed"],
     ...(answers.length ? [["Decisions", Math.round(answers.reduce((sum, item) => sum + (points[item.tone] ?? 0), 0) / answers.length), `${answers.filter(item => item.tone === "good").length} of ${answers.length} WAF questions answered well`]] : []),
     reporting
   ];
@@ -162,6 +228,7 @@ function buildDebrief() {
     tags: collectedIds().filter(id => lesson.tags[id]).sort().map(id => ({
       id, yours: techniqueName(state.attackTags[id]), right: tagIsRight(id), answer: techniqueName(lesson.tags[id][0]), why: lesson.tags[id][1]
     })),
+    rule: state.rule.best,
     mistakes: state.mistakes.slice()
   };
 }
@@ -177,6 +244,11 @@ function debriefHTML(debrief) {
     <ul class="line-list">${debrief.verdicts.map(item => row(item.title, `${item.yours ? `You said "${item.yours.toLowerCase()}".` : "You gave no verdict."} The evidence supports ${orList(item.answer)}. ${item.why}`, ...mark(item))).join("")}</ul>
     <h3>Your ATT&amp;CK mapping</h3>
     ${debrief.tags.length ? `<ul class="line-list">${debrief.tags.map(item => row(`${item.id}: ${item.answer}`, `${item.right ? "" : item.yours === "Not tagged" ? "You did not choose a technique. " : `You chose ${item.yours}. `}${item.why}`, ...mark(item))).join("")}</ul>` : `<p>You collected no records to map.</p>`}
+    <h3>Your detection rule</h3>
+    ${debrief.rule ? `<p>Your best rule caught ${debrief.rule.caught} of ${debrief.rule.attacks} attacks it had never seen, with ${debrief.rule.falseAlarms} false ${debrief.rule.falseAlarms === 1 ? "alarm" : "alarms"}.</p><pre class="rule-text">${escapeHtml(debrief.rule.query)}</pre>` : `<p>You did not deploy a rule.</p>`}
+    <p>One rule that works well on the same traffic:</p>
+    <pre class="rule-text">${escapeHtml(lesson.detection.model)}</pre>
+    <p>${lesson.detection.modelWhy}</p>
     <h3>What went wrong along the way</h3>
     ${debrief.mistakes.length ? `<ul class="line-list">${debrief.mistakes.map(item => row(item.what, item.why, item.role, "")).join("")}</ul>` : `<p>No wrong attempts in any role.</p>`}
     <div class="actions"><button class="btn primary" type="button" data-open-real-case>Compare with a real case: MOVEit</button></div>`;
